@@ -169,17 +169,49 @@ figcaption {
 .destaque .rs { font-size: 12px; }
 
 /* ---------------------------------------------------------------- lanche */
-.lanche-abertura { position: relative; margin-top: 18px; }
-.lanche-foto { margin: 0; aspect-ratio: 4 / 4.2; overflow: hidden; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px)); }
-.lanche-foto img { width: 100%; height: 100%; object-fit: cover; }
 .pergunta {
-  position: absolute; left: 0; right: 0; bottom: 0; padding: 70px 18px 18px;
+  margin-top: 18px;
   font: 700 clamp(30px, 9vw, 42px)/1.02 var(--display); text-transform: uppercase; letter-spacing: .02em;
-  background: linear-gradient(transparent, rgba(20,13,10,.9) 55%);
   text-wrap: balance;
 }
+.lanche-foto { margin: 16px 0 0; aspect-ratio: 4 / 4.2; overflow: hidden; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px)); }
+.lanche-foto img { width: 100%; height: 100%; object-fit: cover; }
+
+/* vídeo do preparo (mesmo do card da TV) */
+.lanche-video {
+  position: relative; margin: 16px auto 0; aspect-ratio: 9 / 16;
+  width: min(100%, calc(78vh * 9 / 16)); background: #000; overflow: hidden;
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px));
+}
+.lanche-video::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border: 2px solid rgba(247,195,90,.75);
+  clip-path: inherit; }
+.lanche-video video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.video-etapa {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; padding: 56px 18px 30px;
+  display: flex; align-items: baseline; gap: 10px;
+  background: linear-gradient(transparent, rgba(10,6,4,.85) 60%);
+  font: 600 11px/1 var(--texto); color: var(--creme);
+}
+.ve-num { font: 300 34px/1 var(--display); color: var(--ouro); }
+.ve-tit { font: 700 25px/1.05 var(--display); text-transform: uppercase; letter-spacing: .05em; }
+.video-prog { position: absolute; left: 18px; right: 18px; bottom: 14px; z-index: 1; display: flex; gap: 6px; }
+.vp-seg { flex: 1; height: 3px; background: rgba(255,246,232,.25); overflow: hidden; }
+.vp-seg i { display: block; height: 100%; background: var(--brasa); transform-origin: left; transform: scaleX(0); }
+.lanche-video.final .vp-seg i { background: var(--ouro); }
+.video-botao {
+  position: absolute; top: 12px; right: 12px; z-index: 3; width: 44px; height: 44px; padding: 0; cursor: pointer;
+  border: 1px solid rgba(255,246,232,.3); background: rgba(20,13,10,.55); color: var(--creme);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  display: grid; place-items: center;
+}
+.ico-pausa { width: 14px; height: 16px; border-left: 4px solid currentColor; border-right: 4px solid currentColor; }
+.parado .ico-pausa { width: 0; height: 0; border: 0; border-left: 15px solid currentColor; border-top: 9px solid transparent; border-bottom: 9px solid transparent; margin-left: 4px; }
+
 .etapas { margin-top: 22px; counter-reset: e; display: grid; gap: 4px; }
-.etapa { display: grid; grid-template-columns: 38% 1fr; gap: 16px; align-items: center; padding: 12px 0; }
+.etapa { display: grid; grid-template-columns: 38% 1fr; gap: 16px; align-items: center; padding: 12px 10px 12px 10px; margin: 0 -10px; transition: background-color .3s, box-shadow .3s; }
+.etapa[data-t] { cursor: pointer; }
+.etapa.ativa { background: linear-gradient(90deg, rgba(232,87,42,.16), transparent 80%); box-shadow: inset 3px 0 0 var(--brasa); }
+.etapa.ativa .etapa-num { color: var(--brasa); }
 .etapa + .etapa { border-top: 1px solid var(--fio); }
 .etapa-foto { margin: 0; aspect-ratio: 4 / 5; overflow: hidden; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
 .etapa-foto img { width: 100%; height: 100%; object-fit: cover; }
@@ -226,10 +258,10 @@ figcaption {
   .destaques { grid-template-columns: 1fr 1fr; }
   .opcoes { grid-template-columns: repeat(3, 1fr); }
   .opcao { grid-template-columns: 1fr; grid-template-areas: "rot" "nome" "preco"; gap: 6px; border-left-width: 1px; border-top: 4px solid var(--oc); }
-  .lanche-foto { aspect-ratio: 16 / 9; }
-  .etapas { grid-template-columns: repeat(3, 1fr); gap: 24px 18px; }
-  .etapa { grid-template-columns: 1fr; align-items: start; padding: 0; }
-  .etapa + .etapa { border-top: 0; }
+  .lanche-corpo { display: grid; grid-template-columns: 330px 1fr; gap: 28px; align-items: start; margin-top: 16px; }
+  .lanche-video { position: sticky; top: 84px; margin: 0; width: 100%; }
+  .etapas { margin-top: 0; }
+  .etapa { grid-template-columns: 112px 1fr; }
 }
 @media (max-width: 360px) {
   .item { grid-template-columns: 84px 1fr auto; gap: 10px; }

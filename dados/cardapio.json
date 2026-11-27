@@ -161,27 +161,32 @@
         "titulo": "Escolha o espeto",
         "texto": "Escolha qualquer um dos nossos espetos e transformamos ele em um delicioso lanche artesanal!",
         "extra": "Você também pode adicionar até 1 espeto extra, mediante cobrança do valor correspondente ao espeto escolhido.",
-        "imagem": "img/etapa-1.webp"
+        "imagem": "img/etapa-1.webp",
+        "video_inicio": 0
       },
       {
         "titulo": "Fatiado no pão",
         "texto": "A carne é fatiada dentro do pão francês",
-        "imagem": "img/etapa-2.webp"
+        "imagem": "img/etapa-2.webp",
+        "video_inicio": 8.0
       },
       {
         "titulo": "Vinagrete artesanal",
         "texto": "acompanhada da nossa vinagrete artesanal",
-        "imagem": "img/etapa-3.webp"
+        "imagem": "img/etapa-3.webp",
+        "video_inicio": 12.2
       },
       {
         "titulo": "Mussarela maçaricada",
         "texto": "coberta com mussarela maçaricada na hora",
-        "imagem": "img/etapa-4.webp"
+        "imagem": "img/etapa-4.webp",
+        "video_inicio": 16.4
       },
       {
         "titulo": "Maionese de churrasco",
         "texto": "e finalizada com nossa maionese de churrasco.",
-        "imagem": "img/etapa-5.webp"
+        "imagem": "img/etapa-5.webp",
+        "video_inicio": 21.2
       }
     ],
     "opcoes": [
@@ -204,6 +209,12 @@
         "cor": "#D9302C"
       }
     ],
-    "foto": "img/lanche.webp"
+    "foto": "img/lanche.webp",
+    "video": "video/lanche.mp4",
+    "video_capa": "video/lanche-capa.webp",
+    "video_final": {
+      "titulo": "Lanche pronto",
+      "inicio": 25.6
+    }
   }
 }

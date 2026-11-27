@@ -67,7 +67,7 @@
     var cat = { titulo: 'Lanche', cor: cor };
     var idx = String(i + 1).padStart(2, '0');
     var etapas = l.etapas.map(function (e, k) {
-      return '<li class="etapa">' +
+      return '<li class="etapa" data-k="' + k + '"' + (e.video_inicio != null ? ' data-t="' + e.video_inicio + '" tabindex="0" role="button" aria-label="Ver no vídeo: ' + esc(e.titulo) + '"' : '') + '>' +
         '<figure class="etapa-foto"><img src="' + esc(e.imagem) + '" alt="" loading="lazy" decoding="async" width="800" height="1000"></figure>' +
         '<div class="etapa-texto"><span class="etapa-num" aria-hidden="true">' + String(k + 1).padStart(2, '0') + '</span>' +
         '<h4 class="etapa-titulo">' + esc(e.titulo) + '</h4>' +
@@ -82,11 +82,82 @@
     }).join('');
     return '<section class="categoria lanche" id="lanche" aria-labelledby="t-lanche">' +
       cabecalho(cat, idx).replace('<h2 class="etiqueta"', '<h2 id="t-lanche" class="etiqueta"') +
-      '<div class="lanche-abertura"><figure class="lanche-foto"><img src="' + esc(l.foto) + '" alt="Lanche artesanal de churrasco aberto, com carne fatiada, vinagrete e mussarela" loading="lazy" decoding="async" width="900" height="1125"></figure>' +
-      '<h3 class="pergunta">' + esc(l.pergunta) + '</h3></div>' +
-      '<ol class="etapas">' + etapas + '</ol>' +
+      '<h3 class="pergunta">' + esc(l.pergunta) + '</h3>' +
+      '<div class="lanche-corpo">' + (l.video ? videoLanche(l) : '<figure class="lanche-foto"><img src="' + esc(l.foto) + '" alt="Lanche artesanal de churrasco aberto" loading="lazy" decoding="async" width="900" height="1125"></figure>') +
+      '<ol class="etapas">' + etapas + '</ol></div>' +
       '<h3 class="opcoes-titulo">Escolha o seu</h3><ul class="opcoes">' + opcoes + '</ul>' +
       '</section>';
+  }
+
+  /* vídeo do preparo: roda em loop, sem som, só enquanto está na tela; mostra a etapa atual */
+  function videoLanche(l) {
+    var marcas = l.etapas.map(function (e, k) {
+      return '<span class="vp-seg" data-k="' + k + '"><i></i></span>';
+    }).join('');
+    return '<figure class="lanche-video">' +
+      '<video muted playsinline loop preload="none" poster="' + esc(l.video_capa) + '" aria-label="Vídeo do preparo do lanche artesanal de churrasco">' +
+      '<source src="' + esc(l.video) + '" type="video/mp4"></video>' +
+      '<figcaption class="video-etapa" aria-live="off"><span class="ve-num">01</span><span class="ve-tit">' + esc(l.etapas[0].titulo) + '</span></figcaption>' +
+      '<div class="video-prog" aria-hidden="true">' + marcas + '</div>' +
+      '<button class="video-botao" type="button" aria-label="Pausar vídeo"><span class="ico-pausa"></span></button>' +
+      '</figure>';
+  }
+
+  function ativarVideo(l) {
+    var fig = document.querySelector('.lanche-video');
+    if (!fig) return;
+    var v = fig.querySelector('video'), btn = fig.querySelector('.video-botao');
+    var num = fig.querySelector('.ve-num'), tit = fig.querySelector('.ve-tit');
+    var segs = fig.querySelectorAll('.vp-seg i');
+    var itens = document.querySelectorAll('.etapa[data-t]');
+    var ini = l.etapas.map(function (e) { return e.video_inicio; });
+    var fim = l.video_final ? l.video_final.inicio : null;
+    var reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var pausadoPeloCliente = reduzir, atual = -2;
+
+    function etapaEm(t) {
+      if (fim != null && t >= fim) return ini.length;
+      for (var k = ini.length - 1; k >= 0; k--) if (t >= ini[k]) return k;
+      return 0;
+    }
+    function atualizar() {
+      var t = v.currentTime, k = etapaEm(t);
+      for (var j = 0; j < segs.length; j++) {
+        var a = ini[j], b = j + 1 < ini.length ? ini[j + 1] : (fim != null ? fim : v.duration);
+        segs[j].style.transform = 'scaleX(' + Math.max(0, Math.min(1, (t - a) / (b - a))) + ')';
+      }
+      if (k === atual) return;
+      atual = k;
+      if (k < ini.length) { num.textContent = String(k + 1).padStart(2, '0'); tit.textContent = l.etapas[k].titulo; fig.classList.remove('final'); }
+      else { num.textContent = ''; tit.textContent = l.video_final.titulo; fig.classList.add('final'); }
+      itens.forEach(function (li) { li.classList.toggle('ativa', +li.dataset.k === k); });
+    }
+    v.addEventListener('timeupdate', atualizar);
+    function tocar() { var p = v.play(); if (p && p.catch) p.catch(function () { fig.classList.add('parado'); }); }
+    function sincBotao() {
+      var parado = v.paused;
+      fig.classList.toggle('parado', parado);
+      btn.setAttribute('aria-label', parado ? 'Reproduzir vídeo' : 'Pausar vídeo');
+    }
+    v.addEventListener('play', sincBotao); v.addEventListener('pause', sincBotao);
+    btn.addEventListener('click', function () {
+      if (v.paused) { pausadoPeloCliente = false; tocar(); } else { pausadoPeloCliente = true; v.pause(); }
+    });
+    itens.forEach(function (li) {
+      li.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); li.click(); } });
+      li.addEventListener('click', function () {
+        v.currentTime = +li.dataset.t + 0.05; pausadoPeloCliente = false; tocar();
+        if (fig.getBoundingClientRect().top < 0 || fig.getBoundingClientRect().bottom > innerHeight) fig.scrollIntoView({ block: 'center', behavior: reduzir ? 'auto' : 'smooth' });
+      });
+    });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (ents) {
+        ents.forEach(function (e) {
+          if (e.isIntersecting) { if (!pausadoPeloCliente) tocar(); } else if (!v.paused) v.pause();
+        });
+      }, { threshold: 0.35 }).observe(fig);
+    } else if (!reduzir) { tocar(); }
+    sincBotao(); atualizar();
   }
 
   function abas(d) {
@@ -135,6 +206,7 @@
     if (d.lanche) html += secaoLanche(d.lanche, d.categorias.length, ['#E8572A', '#94220F']);
     main.innerHTML = html;
     abas(d); rodape(d); ativarAbas();
+    if (d.lanche && d.lanche.video) ativarVideo(d.lanche);
     document.body.classList.add('pronto');
   }
 
