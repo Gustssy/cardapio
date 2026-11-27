@@ -13,10 +13,11 @@
 <link rel="preload" href="fontes/archivo-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fontes/manrope-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="dados/cardapio.json" as="fetch" crossorigin>
-<link rel="stylesheet" href="estilo.css">
+<meta http-equiv="Cache-Control" content="no-cache">
+<link rel="stylesheet" href="estilo.css?v=20261127b">
 </head>
 <body>
-<video class="fundo" autoplay muted loop playsinline preload="auto" poster="video/fundo.webp" aria-hidden="true" tabindex="-1">
+<video class="fundo" style="position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;pointer-events:none;filter:brightness(.42)" autoplay muted loop playsinline preload="auto" poster="video/fundo.webp" aria-hidden="true" tabindex="-1">
   <source src="video/fundo.mp4" type="video/mp4">
 </video>
 <a class="pular" href="#conteudo">Pular para o cardápio</a>
@@ -40,6 +41,6 @@
 
 <footer class="rodape" id="rodape"></footer>
 
-<script src="app.js" defer></script>
+<script src="app.js?v=20261127b" defer></script>
 </body>
 </html>
