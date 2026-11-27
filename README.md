@@ -14,12 +14,13 @@ Em cerca de 1 minuto a página já mostra a mudança, e o QR Code continua o mes
   por exemplo `"foto": "img/produtos/panceta.webp"`. Toda foto aparece com o aviso “Imagem ilustrativa”.
 - **Produto novo:** copie um bloco `{ ... }` de um item da mesma categoria e altere os campos.
 
-Produtos ainda sem foto: Mussarela defumada, Panceta e Medalhão de abobrinha.
+Todos os produtos têm foto.
 
 ## Arquivos
 
 - `index.html`, `estilo.css`, `app.js`: a página (não precisa mexer para atualizar o cardápio)
 - `dados/cardapio.json`: produtos, preços, descrições e o lanche
 - `img/`: logo, fotos das etapas do lanche e fotos dos produtos
-- `video/lanche.mp4`: vídeo rápido do preparo (o mesmo do popup da TV, 13,6 s), roda sem som, em loop, só enquanto está na tela
+- `video/historia-1..6.mp4`: o vídeo do lanche em formato Stories (uma fase por etapa + lanche pronto). Cada etapa do JSON aponta para o seu vídeo em `"video"`; a fase final fica em `lanche.final`.
+- `video/fundo.mp4`: churrasqueira em movimento usada como fundo da página
 - `fontes/`: Barlow Condensed e Manrope (as mesmas do vídeo)

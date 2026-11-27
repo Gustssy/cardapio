@@ -110,14 +110,14 @@
           "descricao": "Mussarela defumada em bolinhas",
           "porcao": "Un. 100g",
           "preco": 18,
-          "foto": null
+          "foto": "img/produtos/mussarela-defumada.webp"
         },
         {
           "nome": "Panceta",
           "descricao": "Cortada em cubos com tempero à moda da casa",
           "porcao": "Un. 100g",
           "preco": 18,
-          "foto": null
+          "foto": "img/produtos/panceta.webp"
         }
       ]
     },
@@ -144,7 +144,7 @@
           "porcao": null,
           "preco": 16,
           "selo": "Vegetariano",
-          "foto": null
+          "foto": "img/produtos/medalhao-abobrinha.webp"
         }
       ]
     }
@@ -161,27 +161,37 @@
         "titulo": "Escolha o espeto",
         "texto": "Escolha qualquer um dos nossos espetos e transformamos ele em um delicioso lanche artesanal!",
         "extra": "Você também pode adicionar até 1 espeto extra, mediante cobrança do valor correspondente ao espeto escolhido.",
-        "imagem": "img/etapa-1.webp"
+        "imagem": "img/etapa-1.webp",
+        "video": "video/historia-1.mp4",
+        "capa": "video/historia-1.webp"
       },
       {
         "titulo": "Fatiado no pão",
         "texto": "A carne é fatiada dentro do pão francês",
-        "imagem": "img/etapa-2.webp"
+        "imagem": "img/etapa-2.webp",
+        "video": "video/historia-2.mp4",
+        "capa": "video/historia-2.webp"
       },
       {
         "titulo": "Vinagrete artesanal",
         "texto": "acompanhada da nossa vinagrete artesanal",
-        "imagem": "img/etapa-3.webp"
+        "imagem": "img/etapa-3.webp",
+        "video": "video/historia-3.mp4",
+        "capa": "video/historia-3.webp"
       },
       {
         "titulo": "Mussarela maçaricada",
         "texto": "coberta com mussarela maçaricada na hora",
-        "imagem": "img/etapa-4.webp"
+        "imagem": "img/etapa-4.webp",
+        "video": "video/historia-4.mp4",
+        "capa": "video/historia-4.webp"
       },
       {
         "titulo": "Maionese de churrasco",
         "texto": "e finalizada com nossa maionese de churrasco.",
-        "imagem": "img/etapa-5.webp"
+        "imagem": "img/etapa-5.webp",
+        "video": "video/historia-5.mp4",
+        "capa": "video/historia-5.webp"
       }
     ],
     "opcoes": [
@@ -206,6 +216,11 @@
     ],
     "foto": "img/lanche.webp",
     "video": "video/lanche.mp4",
-    "video_capa": "video/lanche-capa.webp"
+    "video_capa": "video/lanche-capa.webp",
+    "final": {
+      "titulo": "Lanche pronto",
+      "video": "video/historia-6.mp4",
+      "capa": "video/historia-6.webp"
+    }
   }
 }

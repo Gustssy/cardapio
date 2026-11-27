@@ -67,8 +67,8 @@
     var cat = { titulo: 'Lanche', cor: cor };
     var idx = String(i + 1).padStart(2, '0');
     var etapas = l.etapas.map(function (e, k) {
-      return '<li class="etapa" data-k="' + k + '"' + (e.video_inicio != null ? ' data-t="' + e.video_inicio + '" tabindex="0" role="button" aria-label="Ver no vídeo: ' + esc(e.titulo) + '"' : '') + '>' +
-        (l.video ? '' : '<figure class="etapa-foto"><img src="' + esc(e.imagem) + '" alt="" loading="lazy" decoding="async" width="800" height="1000"></figure>') +
+      return '<li class="etapa" data-k="' + k + '"' + (temStories(l) ? ' data-t="1" tabindex="0" role="button" aria-label="Ver no vídeo: ' + esc(e.titulo) + '"' : '') + '>' +
+        (temStories(l) || l.video ? '' : '<figure class="etapa-foto"><img src="' + esc(e.imagem) + '" alt="" loading="lazy" decoding="async" width="800" height="1000"></figure>') +
         '<div class="etapa-texto"><span class="etapa-num" aria-hidden="true">' + String(k + 1).padStart(2, '0') + '</span>' +
         '<h4 class="etapa-titulo">' + esc(e.titulo) + '</h4>' +
         '<p>' + esc(primeiraMaiuscula(e.texto)) + '</p>' +
@@ -83,85 +83,170 @@
     return '<section class="categoria lanche" id="lanche" aria-labelledby="t-lanche">' +
       cabecalho(cat, idx).replace('<h2 class="etiqueta"', '<h2 id="t-lanche" class="etiqueta"') +
       '<h3 class="pergunta">' + esc(l.pergunta) + '</h3>' +
-      '<div class="lanche-corpo">' + (l.video ? videoLanche(l) : '<figure class="lanche-foto"><img src="' + esc(l.foto) + '" alt="Lanche artesanal de churrasco aberto" loading="lazy" decoding="async" width="900" height="1125"></figure>') +
+      '<div class="lanche-corpo">' + (temStories(l) ? storiesLanche(l) : l.video ? videoLanche(l) : '<figure class="lanche-foto"><img src="' + esc(l.foto) + '" alt="Lanche artesanal de churrasco aberto" loading="lazy" decoding="async" width="900" height="1125"></figure>') +
       '<ol class="etapas">' + etapas + '</ol></div>' +
       '<h3 class="opcoes-titulo">Escolha o seu</h3><ul class="opcoes">' + opcoes + '</ul>' +
       '</section>';
   }
 
   /* vídeo do preparo: roda em loop, sem som, só enquanto está na tela; mostra a etapa atual */
-  function temSinc(l) { return l.etapas.some(function (e) { return e.video_inicio != null; }); }
+  /* ------------------------------------------------------------------ vídeo do lanche em formato Stories
+     Cada etapa é uma fase com o próprio vídeo e o próprio tempo. Barra segmentada no topo,
+     toque à direita avança, à esquerda volta, segurar pausa. Ao terminar a última fase, para
+     (não fica repetindo) e oferece "Ver de novo". Só toca enquanto está na tela. */
+  function temStories(l) { return l.etapas.every(function (e) { return !!e.video; }); }
 
-  function videoLanche(l) {
-    var sinc = temSinc(l);
-    var marcas = l.etapas.map(function (e, k) {
-      return '<span class="vp-seg" data-k="' + k + '"><i></i></span>';
-    }).join('');
-    return '<figure class="lanche-video">' +
-      '<video muted playsinline loop preload="none" poster="' + esc(l.video_capa) + '" aria-label="Vídeo do preparo do lanche artesanal de churrasco">' +
-      '<source src="' + esc(l.video) + '" type="video/mp4"></video>' +
-      (sinc ? '<figcaption class="video-etapa" aria-live="off"><span class="ve-num">01</span><span class="ve-tit">' + esc(l.etapas[0].titulo) + '</span></figcaption>' +
-      '<div class="video-prog" aria-hidden="true">' + marcas + '</div>' : '') +
-      '<button class="video-botao" type="button" aria-label="Pausar vídeo"><span class="ico-pausa"></span></button>' +
+  function fasesDe(l) {
+    var f = l.etapas.map(function (e, k) {
+      return { k: k, rotulo: 'Passo ' + (k + 1) + ' de ' + l.etapas.length, titulo: e.titulo, texto: primeiraMaiuscula(e.texto), extra: e.extra, video: e.video, capa: e.capa };
+    });
+    if (l.final && l.final.video) f.push({ k: f.length, rotulo: '', titulo: l.final.titulo, texto: '', video: l.final.video, capa: l.final.capa, final: true });
+    return f;
+  }
+
+  function storiesLanche(l) {
+    var fases = fasesDe(l);
+    var barras = fases.map(function () { return '<span class="st-barra"><i></i></span>'; }).join('');
+    return '<figure class="stories" tabindex="0" aria-roledescription="stories" aria-label="Como é feito o lanche, em ' + fases.length + ' partes. Use as setas para navegar e espaço para pausar.">' +
+      '<video class="st-v ativo" muted playsinline preload="metadata" poster="' + esc(fases[0].capa) + '"></video>' +
+      '<video class="st-v" muted playsinline preload="none"></video>' +
+      '<div class="st-topo"><div class="st-barras" aria-hidden="true">' + barras + '</div></div>' +
+      '<button class="st-zona st-ant" type="button" aria-label="Etapa anterior"></button>' +
+      '<button class="st-zona st-prox" type="button" aria-label="Próxima etapa"></button>' +
+      '<button class="video-botao st-pausa" type="button" aria-label="Pausar"><span class="ico-pausa"></span></button>' +
+      '<figcaption class="st-texto" aria-live="polite"></figcaption>' +
+      '<button class="st-denovo" type="button" hidden>Ver de novo</button>' +
       '</figure>';
   }
 
-  function ativarVideo(l) {
-    var fig = document.querySelector('.lanche-video');
+  function ativarStories(l) {
+    var fig = document.querySelector('.stories');
     if (!fig) return;
-    var v = fig.querySelector('video'), btn = fig.querySelector('.video-botao');
-    var num = fig.querySelector('.ve-num'), tit = fig.querySelector('.ve-tit');
-    var segs = fig.querySelectorAll('.vp-seg i');
+    var fases = fasesDe(l);
+    var vids = fig.querySelectorAll('.st-v');
+    var barras = fig.querySelectorAll('.st-barra i');
+    var txt = fig.querySelector('.st-texto');
+    var btn = fig.querySelector('.st-pausa');
+    var denovo = fig.querySelector('.st-denovo');
     var itens = document.querySelectorAll('.etapa[data-t]');
-    var ini = l.etapas.map(function (e) { return e.video_inicio; });
-    var fim = l.video_final ? l.video_final.inicio : null;
     var reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var pausadoPeloCliente = reduzir, atual = -2;
+    var atual = 0, vAtivo = 0, visivel = false, pausadoCliente = reduzir, acabou = false, segurando = null;
 
-    function etapaEm(t) {
-      if (fim != null && t >= fim) return ini.length;
-      for (var k = ini.length - 1; k >= 0; k--) if (t >= ini[k]) return k;
-      return 0;
+    function v() { return vids[vAtivo]; }
+    function textoFase(f) {
+      return (f.rotulo ? '<span class="st-rotulo">' + esc(f.rotulo) + '</span>' : '') +
+        '<strong class="st-titulo">' + esc(f.titulo) + '</strong>' +
+        (f.texto ? '<span class="st-desc">' + esc(f.texto) + '</span>' : '') +
+        (f.extra ? '<span class="st-extra"><b>+1 espeto extra</b>' + esc(f.extra) + '</span>' : '');
     }
-    function atualizar() {
-      var t = v.currentTime, k = etapaEm(t);
-      for (var j = 0; j < segs.length; j++) {
-        var a = ini[j], b = j + 1 < ini.length ? ini[j + 1] : (fim != null ? fim : v.duration);
-        segs[j].style.transform = 'scaleX(' + Math.max(0, Math.min(1, (t - a) / (b - a))) + ')';
-      }
-      if (k === atual) return;
-      atual = k;
-      if (k < ini.length) { num.textContent = String(k + 1).padStart(2, '0'); tit.textContent = l.etapas[k].titulo; fig.classList.remove('final'); }
-      else { num.textContent = ''; tit.textContent = l.video_final.titulo; fig.classList.add('final'); }
-      itens.forEach(function (li) { li.classList.toggle('ativa', +li.dataset.k === k); });
+    function barrasAte(k, p) {
+      for (var j = 0; j < barras.length; j++) barras[j].style.transform = 'scaleX(' + (j < k ? 1 : j > k ? 0 : p) + ')';
     }
-    var sinc = temSinc(l);
-    if (sinc) v.addEventListener('timeupdate', atualizar);
-    function tocar() { var p = v.play(); if (p && p.catch) p.catch(function () { fig.classList.add('parado'); }); }
-    function sincBotao() {
-      var parado = v.paused;
+    function tocar() {
+      if (pausadoCliente || !visivel || acabou) return;
+      var pr = v().play(); if (pr && pr.catch) pr.catch(function () { sinc(); });
+    }
+    function sinc() {
+      var parado = v().paused;
       fig.classList.toggle('parado', parado);
-      btn.setAttribute('aria-label', parado ? 'Reproduzir vídeo' : 'Pausar vídeo');
+      btn.setAttribute('aria-label', parado ? 'Reproduzir' : 'Pausar');
     }
-    v.addEventListener('play', sincBotao); v.addEventListener('pause', sincBotao);
+    function irPara(k, imediato) {
+      k = Math.max(0, Math.min(fases.length - 1, k));
+      var f = fases[k];
+      acabou = false; denovo.hidden = true; fig.classList.remove('fim');
+      var antigo = v();
+      var novo = vids[1 - vAtivo];
+      if (k === atual && !imediato) { antigo.currentTime = 0; barrasAte(k, 0); tocar(); return; }
+      if (novo.getAttribute('src') !== f.video) novo.src = f.video;
+      novo.poster = f.capa || ''; try { novo.currentTime = 0; } catch (e) {}
+      novo.preload = 'auto';
+      vAtivo = 1 - vAtivo; atual = k;
+      novo.classList.add('ativo'); antigo.classList.remove('ativo');
+      antigo.pause();
+      txt.classList.remove('mostra'); void txt.offsetWidth;
+      txt.innerHTML = textoFase(f); txt.classList.add('mostra');
+      barrasAte(k, 0);
+      itens.forEach(function (li) { li.classList.toggle('ativa', +li.dataset.k === k); });
+      // pré-carrega a próxima fase no vídeo que ficou livre
+      if (k + 1 < fases.length) { setTimeout(function () { if (!antigo.classList.contains('ativo')) { antigo.preload = 'auto'; antigo.src = fases[k + 1].video; antigo.poster = fases[k + 1].capa || ''; } }, 450); }
+      tocar(); sinc();
+    }
+    vids.forEach(function (el, i) {
+      el.addEventListener('timeupdate', function () { if (i === vAtivo && el.duration) barrasAte(atual, el.currentTime / el.duration); });
+      el.addEventListener('ended', function () {
+        if (i !== vAtivo) return;
+        if (atual < fases.length - 1) irPara(atual + 1);
+        else { acabou = true; barrasAte(atual, 1); denovo.hidden = false; fig.classList.add('fim'); sinc(); }
+      });
+      el.addEventListener('play', sinc); el.addEventListener('pause', sinc);
+    });
+    fig.querySelector('.st-ant').addEventListener('click', function () {
+      if (segurando === 'segurou') return;
+      if (v().currentTime > 1.2 && !acabou) irPara(atual, true); else irPara(atual - 1);
+    });
+    fig.querySelector('.st-prox').addEventListener('click', function () {
+      if (segurando === 'segurou') return;
+      if (atual < fases.length - 1) irPara(atual + 1);
+    });
+    // segurar pressionado pausa (como nos Stories); soltar continua
+    fig.querySelectorAll('.st-zona').forEach(function (z) {
+      var tmr;
+      z.addEventListener('pointerdown', function () { segurando = null; tmr = setTimeout(function () { segurando = 'segurou'; v().pause(); }, 260); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+        z.addEventListener(ev, function () { clearTimeout(tmr); if (segurando === 'segurou') { tocar(); setTimeout(function () { segurando = null; }, 50); } });
+      });
+    });
     btn.addEventListener('click', function () {
-      if (v.paused) { pausadoPeloCliente = false; tocar(); } else { pausadoPeloCliente = true; v.pause(); }
+      if (v().paused) { pausadoCliente = false; if (acabou) irPara(0); else tocar(); } else { pausadoCliente = true; v().pause(); }
+    });
+    denovo.addEventListener('click', function () { pausadoCliente = false; irPara(0, true); });
+    fig.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') { e.preventDefault(); if (atual < fases.length - 1) irPara(atual + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); irPara(atual - 1); }
+      else if (e.key === ' ') { e.preventDefault(); btn.click(); }
     });
     itens.forEach(function (li) {
       li.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); li.click(); } });
       li.addEventListener('click', function () {
-        v.currentTime = +li.dataset.t + 0.05; pausadoPeloCliente = false; tocar();
-        if (fig.getBoundingClientRect().top < 0 || fig.getBoundingClientRect().bottom > innerHeight) fig.scrollIntoView({ block: 'center', behavior: reduzir ? 'auto' : 'smooth' });
+        pausadoCliente = false; irPara(+li.dataset.k, true);
+        var r = fig.getBoundingClientRect();
+        if (r.top < 0 || r.bottom > innerHeight) fig.scrollIntoView({ block: 'center', behavior: reduzir ? 'auto' : 'smooth' });
       });
     });
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (ents) {
-        ents.forEach(function (e) {
-          if (e.isIntersecting) { if (!pausadoPeloCliente) tocar(); } else if (!v.paused) v.pause();
-        });
-      }, { threshold: 0.35 }).observe(fig);
-    } else if (!reduzir) { tocar(); }
-    sincBotao(); if (sinc) atualizar();
+        ents.forEach(function (e) { visivel = e.isIntersecting; if (visivel) tocar(); else v().pause(); });
+      }, { threshold: 0.4 }).observe(fig);
+    } else { visivel = true; }
+    // primeira fase
+    vids[0].src = fases[0].video;
+    txt.innerHTML = textoFase(fases[0]); txt.classList.add('mostra');
+    itens.forEach(function (li) { li.classList.toggle('ativa', +li.dataset.k === 0); });
+    if (fases.length > 1) { vids[1].src = fases[1].video; vids[1].poster = fases[1].capa || ''; }
+    barrasAte(0, 0); sinc();
+  }
+
+  /* vídeo único (usado só se as etapas não tiverem vídeo próprio) */
+  function videoLanche(l) {
+    return '<figure class="lanche-video">' +
+      '<video muted playsinline loop preload="none" poster="' + esc(l.video_capa) + '" aria-label="Vídeo do preparo do lanche artesanal de churrasco">' +
+      '<source src="' + esc(l.video) + '" type="video/mp4"></video>' +
+      '<button class="video-botao" type="button" aria-label="Pausar vídeo"><span class="ico-pausa"></span></button>' +
+      '</figure>';
+  }
+
+  function ativarVideo() {
+    var fig = document.querySelector('.lanche-video');
+    if (!fig) return;
+    var v = fig.querySelector('video'), btn = fig.querySelector('.video-botao'), pausado = false;
+    function sinc() { fig.classList.toggle('parado', v.paused); btn.setAttribute('aria-label', v.paused ? 'Reproduzir vídeo' : 'Pausar vídeo'); }
+    v.addEventListener('play', sinc); v.addEventListener('pause', sinc);
+    btn.addEventListener('click', function () { if (v.paused) { pausado = false; v.play(); } else { pausado = true; v.pause(); } });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting && !pausado) v.play().catch(function () {}); else if (!e.isIntersecting) v.pause(); }); }, { threshold: 0.35 }).observe(fig);
+    }
+    sinc();
   }
 
   function abas(d) {
@@ -210,7 +295,8 @@
     if (d.lanche) html += secaoLanche(d.lanche, d.categorias.length, ['#E8572A', '#94220F']);
     main.innerHTML = html;
     abas(d); rodape(d); ativarAbas();
-    if (d.lanche && d.lanche.video) ativarVideo(d.lanche);
+    if (d.lanche && temStories(d.lanche)) ativarStories(d.lanche);
+    else if (d.lanche && d.lanche.video) ativarVideo(d.lanche);
     document.body.classList.add('pronto');
   }
 

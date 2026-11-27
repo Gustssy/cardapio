@@ -166,6 +166,46 @@ figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 6px
 .opcao-preco { grid-area: preco; font: 900 34px/1 var(--display); color: var(--laranja); }
 .opcao-preco .rs { font-size: 12px; }
 
+/* ---------------------------------------------------------------- Stories do lanche */
+.stories {
+  position: relative; margin: 18px auto 0; aspect-ratio: 9 / 16; width: min(100%, calc(80vh * 9 / 16));
+  background: #000; overflow: hidden; border-radius: 16px; outline-offset: 4px; user-select: none; -webkit-user-select: none;
+  touch-action: manipulation; box-shadow: 0 18px 40px rgba(0,0,0,.45);
+}
+.st-v { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.03);
+  transition: opacity .45s ease, transform .9s cubic-bezier(.2,.8,.2,1); }
+.st-v.ativo { opacity: 1; transform: none; }
+.st-topo { position: absolute; left: 0; right: 0; top: 0; z-index: 2; padding: 12px 12px 40px; background: linear-gradient(rgba(0,0,0,.5), transparent); pointer-events: none; }
+.st-barras { display: flex; gap: 4px; }
+.st-barra { flex: 1; height: 3px; border-radius: 2px; background: rgba(244,238,230,.32); overflow: hidden; }
+.st-barra i { display: block; height: 100%; background: var(--branco); transform-origin: left; transform: scaleX(0); }
+.st-zona { position: absolute; top: 0; bottom: 0; z-index: 1; border: 0; background: transparent; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.st-ant { left: 0; width: 32%; }
+.st-prox { right: 0; width: 68%; }
+.st-zona:focus-visible { outline: 3px solid var(--laranja); outline-offset: -6px; }
+.stories .st-pausa { top: 26px; }
+.st-texto {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; pointer-events: none;
+  padding: 80px 18px 20px; display: grid; gap: 6px;
+  background: linear-gradient(transparent, rgba(10,9,8,.55) 35%, rgba(10,9,8,.9));
+  opacity: 0; transform: translateY(12px);
+}
+.st-texto.mostra { animation: st-entra .55s cubic-bezier(.2,.8,.2,1) .12s forwards; }
+@keyframes st-entra { to { opacity: 1; transform: none; } }
+.st-rotulo { font: 700 12.5px/1 var(--texto); color: var(--laranja); letter-spacing: .02em; }
+.st-titulo { font: 900 clamp(26px, 7.4vw, 34px)/1 var(--display); letter-spacing: -.025em; color: var(--branco); }
+.st-desc { font: 600 15px/1.4 var(--texto); color: #E6DED4; }
+.st-extra { margin-top: 4px; font: 500 13px/1.4 var(--texto); color: #CFC6BB; }
+.st-extra b { display: inline-block; margin: 0 8px 4px 0; padding: 3px 7px; border-radius: 5px; background: var(--laranja); color: #1A0F0A; font: 700 12px/1 var(--display); }
+.st-denovo {
+  position: absolute; left: 50%; top: 42%; z-index: 3; transform: translate(-50%, -50%);
+  padding: 12px 20px; border: 0; border-radius: 999px; cursor: pointer;
+  background: rgba(244,238,230,.92); color: var(--carvao); font: 800 16px/1 var(--display);
+}
+.stories.fim .st-v.ativo { filter: brightness(.7); transition: filter .5s; }
+@media (prefers-reduced-motion: reduce) { .st-v { transition: none; transform: none; } .st-texto.mostra { animation-duration: .01s; } }
+@media (min-width: 720px) { .stories { position: sticky; top: 80px; margin: 0; width: 100%; } }
+
 /* ---------------------------------------------------------------- rodapé */
 .rodape { max-width: var(--larg); margin: 0 auto; padding: 24px 16px calc(36px + env(safe-area-inset-bottom)); text-align: center; }
 .whats { display: flex; align-items: center; justify-content: center; gap: 12px; text-decoration: none; padding: 14px 18px; border-radius: 14px; background: #1E9E4C; color: #fff; font-weight: 700; text-align: left; }
