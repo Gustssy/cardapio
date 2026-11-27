@@ -184,12 +184,16 @@
       });
       el.addEventListener('play', sinc); el.addEventListener('pause', sinc);
     });
+    function travadoSemQuerer() {      // navegador bloqueou o início automático: o toque só dá play
+      if (v().paused && !pausadoCliente && !acabou) { pausadoCliente = false; visivel = true; tocar(); return true; }
+      return false;
+    }
     fig.querySelector('.st-ant').addEventListener('click', function () {
-      if (segurando === 'segurou') return;
+      if (segurando === 'segurou' || travadoSemQuerer()) return;
       if (v().currentTime > 1.2 && !acabou) irPara(atual, true); else irPara(atual - 1);
     });
     fig.querySelector('.st-prox').addEventListener('click', function () {
-      if (segurando === 'segurou') return;
+      if (segurando === 'segurou' || travadoSemQuerer()) return;
       if (atual < fases.length - 1) irPara(atual + 1);
     });
     // segurar pressionado pausa (como nos Stories); soltar continua
