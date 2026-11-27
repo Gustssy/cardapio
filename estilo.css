@@ -65,8 +65,8 @@ a { color: inherit; }
   filter: drop-shadow(0 4px 10px rgba(0,0,0,.7)) drop-shadow(0 0 18px rgba(255,122,26,.25));
 }
 .assinatura { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; }
-.assinatura::before, .assinatura::after { content: ""; height: 1px; flex: 0 1 70px; background: var(--ouro); opacity: .85; }
-.assinatura span { font: 700 12px/1 var(--texto); letter-spacing: .5em; margin-right: -.5em; text-transform: uppercase; }
+.assinatura::before, .assinatura::after { content: ""; height: 1px; flex: 0 1 70px; min-width: 18px; background: var(--ouro); opacity: .85; }
+.assinatura span { font: 700 12px/1 var(--texto); letter-spacing: .38em; margin-right: -.38em; text-transform: uppercase; white-space: nowrap; }
 
 @media (prefers-reduced-motion: no-preference) {
   .logo { animation: sobe .9s cubic-bezier(.2,.8,.2,1) both; }
