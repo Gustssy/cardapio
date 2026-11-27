@@ -111,7 +111,6 @@ main { max-width: var(--larg); margin: 0 auto; padding: 0 16px 24px; }
   background: linear-gradient(100deg, #FFF7EE 0%, color-mix(in srgb, var(--cat) 45%, #FFF3E6) 42%, var(--cat) 78%, var(--cat2));
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.etiqueta::after { content: "."; color: var(--cat); -webkit-text-fill-color: var(--cat); }
 .cat-idx { display: inline-block; padding: 6px 11px; border-radius: 999px; font: 800 13px/1 var(--display); letter-spacing: .02em;
   color: var(--cat); background: color-mix(in srgb, var(--cat) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cat) 40%, transparent); }
 .cat-fio { display: none; }
@@ -184,7 +183,6 @@ figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 6px
 .lanche-corpo .etapa:not(:has(.etapa-foto)) .etapa-num { grid-row: span 3; padding-top: 6px; }
 
 .opcoes-titulo { margin-top: 34px; font: 800 36px/1 var(--display); letter-spacing: -.04em; }
-.opcoes-titulo::after { content: "."; color: var(--cat); }
 .opcoes { margin-top: 14px; display: grid; gap: 10px; }
 .opcao { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "rot preco" "nome preco"; align-items: center; padding: 18px 18px; border-radius: 18px;
   background: linear-gradient(120deg, color-mix(in srgb, var(--oc) 30%, rgba(24,21,19,.92)), rgba(24,21,19,.88) 62%);
