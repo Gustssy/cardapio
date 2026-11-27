@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cardápio · Edu Espetinhos</title>
+<meta name="description" content="Cardápio digital do Edu Espetinhos: espetos tradicionais, especiais, mais que especiais e o lanche artesanal de churrasco.">
+<meta name="theme-color" content="#140D0A">
+<meta property="og:title" content="Cardápio · Edu Espetinhos">
+<meta property="og:description" content="Espetos na brasa e lanche artesanal de churrasco.">
+<meta property="og:image" content="https://gustssy.github.io/cardapio/img/logo.webp">
+<link rel="icon" href="img/logo.webp" type="image/webp">
+<link rel="preload" href="fontes/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fontes/manrope-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="dados/cardapio.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o cardápio</a>
+
+<header class="topo">
+  <div class="topo-fundo" aria-hidden="true"></div>
+  <div class="topo-conteudo">
+    <img class="logo" src="img/logo.webp" width="640" height="639" alt="Edu Espetinhos">
+    <h1 class="titulo">Cardápio</h1>
+    <p class="assinatura"><span>Edu Espetinhos</span></p>
+  </div>
+</header>
+
+<nav class="abas" aria-label="Categorias do cardápio">
+  <ul id="abas"></ul>
+</nav>
+
+<main id="conteudo" tabindex="-1">
+  <p class="carregando" id="carregando">Carregando o cardápio…</p>
+</main>
+
+<footer class="rodape" id="rodape"></footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,209 @@
+{
+  "_como_editar": "Este arquivo é a fonte única do cardápio (site e vídeo da TV). Preço: altere o número em \"preco\" (ponto para centavos: 16.5 = R$ 16,50). Foto: envie a imagem para img/produtos e escreva o caminho em \"foto\", ex.: \"img/produtos/panceta.webp\". Toda foto aparece com o aviso \"Imagem ilustrativa\".",
+  "marca": {
+    "nome": "Edu Espetinhos",
+    "whatsapp": "(11) 98209-1301",
+    "whatsapp_link": "https://wa.me/5511982091301",
+    "url": "https://gustssy.github.io/cardapio/",
+    "logo": "img/logo.webp"
+  },
+  "categorias": [
+    {
+      "id": "tradicionais",
+      "titulo": "Tradicionais",
+      "chamada": "Os clássicos da casa",
+      "cor": [
+        "#F07A2A",
+        "#A9370E"
+      ],
+      "itens": [
+        {
+          "nome": "Carne",
+          "descricao": "Espeto de fraldinha",
+          "porcao": "Un. 100g",
+          "preco": 16,
+          "foto": "img/produtos/carne.webp"
+        },
+        {
+          "nome": "Frango",
+          "descricao": "Espeto de peito de frango",
+          "porcao": "Un. 100g",
+          "preco": 16,
+          "foto": "img/produtos/frango.webp"
+        },
+        {
+          "nome": "Linguiça",
+          "descricao": "Espeto de toscana tradicional",
+          "porcao": "Un. 100g",
+          "preco": 16,
+          "foto": "img/produtos/linguica.webp"
+        },
+        {
+          "nome": "Coração",
+          "descricao": "Espeto de coração de galinha",
+          "porcao": "Un. 100g",
+          "preco": 16,
+          "foto": "img/produtos/coracao.webp"
+        },
+        {
+          "nome": "Kafta",
+          "descricao": "Espeto tradicional de kafta",
+          "porcao": "Un. 100g",
+          "preco": 16,
+          "foto": "img/produtos/kafta.webp"
+        },
+        {
+          "nome": "Pão de alho",
+          "descricao": "Espeto de baguete recheada",
+          "porcao": "Un. 100g",
+          "preco": 10,
+          "foto": "img/produtos/pao-de-alho.webp"
+        },
+        {
+          "nome": "Queijo coalho",
+          "descricao": "Queijo coalho tradicional",
+          "porcao": "Un. 100g",
+          "preco": 16,
+          "foto": "img/produtos/queijo-coalho.webp"
+        }
+      ]
+    },
+    {
+      "id": "especiais",
+      "titulo": "Especiais",
+      "chamada": "Cortes e combinações especiais",
+      "cor": [
+        "#F6C552",
+        "#B9780F"
+      ],
+      "itens": [
+        {
+          "nome": "Misto",
+          "descricao": "Espeto de carne bovina, carne suína e linguiça calabresa",
+          "porcao": "Un. 100g",
+          "preco": 18,
+          "foto": "img/produtos/misto.webp"
+        },
+        {
+          "nome": "Medalhão bovino",
+          "descricao": "Fraldinha envolvida no bacon",
+          "porcao": "Un. 100g",
+          "preco": 18,
+          "foto": "img/produtos/medalhao-bovino.webp"
+        },
+        {
+          "nome": "Medalhão de frango",
+          "descricao": "Peito de frango envolvido no bacon",
+          "porcao": "Un. 100g",
+          "preco": 18,
+          "foto": "img/produtos/medalhao-frango.webp"
+        },
+        {
+          "nome": "Costela",
+          "descricao": "Costela desossada cortada em cubos",
+          "porcao": "Un. 100g",
+          "preco": 18,
+          "foto": "img/produtos/costela.webp"
+        },
+        {
+          "nome": "Mussarela defumada",
+          "descricao": "Mussarela defumada em bolinhas",
+          "porcao": "Un. 100g",
+          "preco": 18,
+          "foto": null
+        },
+        {
+          "nome": "Panceta",
+          "descricao": "Cortada em cubos com tempero à moda da casa",
+          "porcao": "Un. 100g",
+          "preco": 18,
+          "foto": null
+        }
+      ]
+    },
+    {
+      "id": "mais-que-especiais",
+      "titulo": "Mais que especiais",
+      "chamada": "Um nível acima dos especiais",
+      "cor": [
+        "#D9302C",
+        "#7C1214"
+      ],
+      "destaque": true,
+      "itens": [
+        {
+          "nome": "Picanha",
+          "descricao": "Espeto de picanha",
+          "porcao": "Un. 100g",
+          "preco": 24,
+          "foto": "img/produtos/picanha.webp"
+        },
+        {
+          "nome": "Medalhão de abobrinha",
+          "descricao": "Massa de mandioca com queijo envolvido com abobrinha",
+          "porcao": null,
+          "preco": 16,
+          "selo": "Vegetariano",
+          "foto": null
+        }
+      ]
+    }
+  ],
+  "lanche": {
+    "titulo": "Lanche artesanal de churrasco",
+    "pergunta": "Como funciona nosso lanche artesanal de churrasco?",
+    "explicacao": [
+      "Escolha qualquer um dos nossos espetos e transformamos ele em um delicioso lanche artesanal! Você também pode adicionar até 1 espeto extra, mediante cobrança do valor correspondente ao espeto escolhido.",
+      "A carne é fatiada dentro do pão francês, acompanhada da nossa vinagrete artesanal, coberta com mussarela maçaricada na hora e finalizada com nossa maionese de churrasco."
+    ],
+    "etapas": [
+      {
+        "titulo": "Escolha o espeto",
+        "texto": "Escolha qualquer um dos nossos espetos e transformamos ele em um delicioso lanche artesanal!",
+        "extra": "Você também pode adicionar até 1 espeto extra, mediante cobrança do valor correspondente ao espeto escolhido.",
+        "imagem": "img/etapa-1.webp"
+      },
+      {
+        "titulo": "Fatiado no pão",
+        "texto": "A carne é fatiada dentro do pão francês",
+        "imagem": "img/etapa-2.webp"
+      },
+      {
+        "titulo": "Vinagrete artesanal",
+        "texto": "acompanhada da nossa vinagrete artesanal",
+        "imagem": "img/etapa-3.webp"
+      },
+      {
+        "titulo": "Mussarela maçaricada",
+        "texto": "coberta com mussarela maçaricada na hora",
+        "imagem": "img/etapa-4.webp"
+      },
+      {
+        "titulo": "Maionese de churrasco",
+        "texto": "e finalizada com nossa maionese de churrasco.",
+        "imagem": "img/etapa-5.webp"
+      }
+    ],
+    "opcoes": [
+      {
+        "nome": "Tradicional",
+        "rotulo": "Lanche com espeto Tradicional",
+        "preco": 28,
+        "cor": "#F07A2A"
+      },
+      {
+        "nome": "Especial",
+        "rotulo": "Lanche com espeto Especial",
+        "preco": 30,
+        "cor": "#F6C552"
+      },
+      {
+        "nome": "Picanha",
+        "rotulo": "Lanche com espeto de Picanha",
+        "preco": 36,
+        "cor": "#D9302C"
+      }
+    ],
+    "foto": "img/lanche.webp"
+  }
+}
