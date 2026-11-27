@@ -19,10 +19,14 @@
     '<rect x="29" y="12" width="10" height="12" rx="2" transform="rotate(-25 34 18)" fill="currentColor" opacity=".55"/>' +
     '<rect x="41" y="6" width="10" height="12" rx="2" transform="rotate(-25 46 12)" fill="currentColor" opacity=".55"/></svg>';
 
-  function foto(it, cls) {
+  /* registro dos produtos com foto, para o card ampliado */
+  var REG = [];
+  function foto(it, cls, cat) {
     if (it.foto) {
-      return '<figure class="' + cls + '"><img src="' + esc(it.foto) + '" alt="' + esc(it.nome) + '" loading="lazy" decoding="async" width="360" height="225">' +
-        '<figcaption>Imagem ilustrativa</figcaption></figure>';
+      var id = REG.push({ it: it, cat: cat }) - 1;
+      return '<button class="foto-btn" type="button" data-p="' + id + '" aria-label="Ver foto e detalhes: ' + esc(it.nome) + '">' +
+        '<figure class="' + cls + '"><img src="' + esc(it.foto) + '" alt="' + esc(it.nome) + '" loading="lazy" decoding="async" width="360" height="225">' +
+        '<figcaption>Imagem ilustrativa</figcaption></figure></button>';
     }
     return '<div class="' + cls + ' sem-foto" aria-hidden="true">' + ESPETO_SVG + '</div>';
   }
@@ -37,7 +41,7 @@
 
   function itemLinha(it, cat) {
     var desc = esc(it.descricao) + (it.porcao ? '<span class="porcao">' + esc(it.porcao) + '</span>' : '');
-    return '<li class="item" style="--c1:' + cat.cor[0] + '">' + foto(it, 'item-foto') +
+    return '<li class="item" style="--c1:' + cat.cor[0] + '">' + foto(it, 'item-foto', cat) +
       '<div class="item-texto"><h3 class="item-nome">' + esc(it.nome) + '</h3>' +
       (it.selo ? '<span class="selo">' + esc(it.selo) + '</span>' : '') +
       '<p class="item-desc">' + desc + '</p></div>' +
@@ -46,7 +50,7 @@
 
   function itemDestaque(it, cat) {
     var desc = esc(it.descricao) + (it.porcao ? '<span class="porcao">' + esc(it.porcao) + '</span>' : '');
-    return '<li class="destaque" style="--c1:' + cat.cor[0] + '">' + foto(it, 'destaque-foto') +
+    return '<li class="destaque" style="--c1:' + cat.cor[0] + '">' + foto(it, 'destaque-foto', cat) +
       '<div class="destaque-texto"><div class="destaque-topo"><h3 class="item-nome">' + esc(it.nome) + '</h3>' +
       '<p class="item-preco" aria-label="' + brl.format(it.preco) + ' reais">' + preco(it.preco) + '</p></div>' +
       (it.selo ? '<span class="selo">' + esc(it.selo) + '</span>' : '') +
@@ -296,12 +300,76 @@
     links.forEach(function (a) { a.addEventListener('click', function () { marcar(a.getAttribute('href').slice(1)); }); });
   }
 
+  /* ------------------------------------------------------------------ card ampliado (liquid glass)
+     Toque na foto: o card "vira" a partir da miniatura e mostra a foto original sem compressão
+     (nunca ampliada além do tamanho real, para não perder nitidez), com nome, descrição e preço. */
+  function cardProduto() {
+    var dlg = document.createElement('dialog');
+    dlg.className = 'cartao';
+    dlg.setAttribute('aria-labelledby', 'cartao-nome');
+    dlg.innerHTML = '<div class="vidro">' +
+      '<button class="cartao-fechar" type="button" aria-label="Fechar">&times;</button>' +
+      '<figure class="cartao-foto"><img alt=""><figcaption>Imagem ilustrativa</figcaption></figure>' +
+      '<div class="cartao-texto"><span class="cartao-cat"></span><h3 id="cartao-nome" class="cartao-nome"></h3>' +
+      '<span class="cartao-selo selo" hidden></span><p class="cartao-desc"></p><p class="cartao-porcao"></p>' +
+      '<p class="cartao-preco"></p></div></div>';
+    document.body.appendChild(dlg);
+    var vidro = dlg.querySelector('.vidro'), img = dlg.querySelector('img');
+    var reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var origem = null;
+
+    function abrir(btn) {
+      var r = REG[+btn.dataset.p], it = r.it, cat = r.cat;
+      origem = btn;
+      dlg.style.setProperty('--cat', getComputedStyle(btn.closest('section')).getPropertyValue('--cat') || '#FF6A1A');
+      img.src = it.foto_grande || it.foto; img.alt = it.nome;
+      img.onload = function () { img.style.maxWidth = img.naturalWidth + 'px'; };   // nunca acima do tamanho real
+      dlg.querySelector('.cartao-cat').textContent = cat.titulo;
+      dlg.querySelector('.cartao-nome').textContent = it.nome;
+      var selo = dlg.querySelector('.cartao-selo'); selo.hidden = !it.selo; selo.textContent = it.selo || '';
+      dlg.querySelector('.cartao-desc').textContent = it.descricao;
+      dlg.querySelector('.cartao-porcao').textContent = it.porcao || '';
+      dlg.querySelector('.cartao-preco').innerHTML = preco(it.preco);
+      document.documentElement.classList.add('travado');
+      dlg.showModal();
+      if (!reduzir && vidro.animate) {
+        var a = btn.getBoundingClientRect(), b = vidro.getBoundingClientRect();
+        var dx = (a.left + a.width / 2) - (b.left + b.width / 2), dy = (a.top + a.height / 2) - (b.top + b.height / 2);
+        var sc = Math.max(0.15, a.width / b.width);
+        vidro.animate([
+          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ') rotateY(-70deg)', opacity: 0.2 },
+          { transform: 'translate(0,0) scale(1.02) rotateY(6deg)', opacity: 1, offset: 0.75 },
+          { transform: 'none', opacity: 1 }
+        ], { duration: 560, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      }
+    }
+    function fechar() {
+      if (!dlg.open) return;
+      var fim = function () { dlg.close(); };
+      if (!reduzir && vidro.animate) {
+        vidro.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.9) rotateY(25deg)', opacity: 0 }],
+          { duration: 220, easing: 'ease-in' }).onfinish = fim;
+      } else fim();
+    }
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('.foto-btn');
+      if (b) { e.preventDefault(); abrir(b); }
+    });
+    dlg.querySelector('.cartao-fechar').addEventListener('click', fechar);
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) fechar(); });          // toque fora fecha
+    // Esc fecha pelo próprio navegador; ao fechar (de qualquer jeito) libera a rolagem e devolve o foco
+    dlg.addEventListener('close', function () {
+      document.documentElement.classList.remove('travado');
+      if (origem) origem.focus({ preventScroll: true });
+    });
+  }
+
   function montar(d) {
     var main = document.getElementById('conteudo');
     var html = d.categorias.map(secaoCategoria).join('');
     if (d.lanche) html += secaoLanche(d.lanche, d.categorias.length, ['#E8572A', '#94220F']);
     main.innerHTML = html;
-    abas(d); rodape(d); ativarAbas();
+    abas(d); rodape(d); ativarAbas(); cardProduto();
     if (d.lanche && temStories(d.lanche)) ativarStories(d.lanche);
     else if (d.lanche && d.lanche.video) ativarVideo(d.lanche);
     document.body.classList.add('pronto');

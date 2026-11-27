@@ -22,49 +22,56 @@
           "descricao": "Espeto de fraldinha",
           "porcao": "Un. 100g",
           "preco": 16,
-          "foto": "img/produtos/carne.webp"
+          "foto": "img/produtos/carne.webp",
+          "foto_grande": "img/produtos/grande/carne.webp"
         },
         {
           "nome": "Frango",
           "descricao": "Espeto de peito de frango",
           "porcao": "Un. 100g",
           "preco": 16,
-          "foto": "img/produtos/frango.webp"
+          "foto": "img/produtos/frango.webp",
+          "foto_grande": "img/produtos/grande/frango.webp"
         },
         {
           "nome": "Linguiça",
           "descricao": "Espeto de toscana tradicional",
           "porcao": "Un. 100g",
           "preco": 16,
-          "foto": "img/produtos/linguica.webp"
+          "foto": "img/produtos/linguica.webp",
+          "foto_grande": "img/produtos/grande/linguica.webp"
         },
         {
           "nome": "Coração",
           "descricao": "Espeto de coração de galinha",
           "porcao": "Un. 100g",
           "preco": 16,
-          "foto": "img/produtos/coracao.webp"
+          "foto": "img/produtos/coracao.webp",
+          "foto_grande": "img/produtos/grande/coracao.webp"
         },
         {
           "nome": "Kafta",
           "descricao": "Espeto tradicional de kafta",
           "porcao": "Un. 100g",
           "preco": 16,
-          "foto": "img/produtos/kafta.webp"
+          "foto": "img/produtos/kafta.webp",
+          "foto_grande": "img/produtos/grande/kafta.webp"
         },
         {
           "nome": "Pão de alho",
           "descricao": "Espeto de baguete recheada",
           "porcao": "Un. 100g",
           "preco": 10,
-          "foto": "img/produtos/pao-de-alho.webp"
+          "foto": "img/produtos/pao-de-alho.webp",
+          "foto_grande": "img/produtos/grande/pao-de-alho.webp"
         },
         {
           "nome": "Queijo coalho",
           "descricao": "Queijo coalho tradicional",
           "porcao": "Un. 100g",
           "preco": 16,
-          "foto": "img/produtos/queijo-coalho.webp"
+          "foto": "img/produtos/queijo-coalho.webp",
+          "foto_grande": "img/produtos/grande/queijo-coalho.webp"
         }
       ]
     },
@@ -82,42 +89,48 @@
           "descricao": "Espeto de carne bovina, carne suína e linguiça calabresa",
           "porcao": "Un. 100g",
           "preco": 18,
-          "foto": "img/produtos/misto.webp"
+          "foto": "img/produtos/misto.webp",
+          "foto_grande": "img/produtos/grande/misto.webp"
         },
         {
           "nome": "Medalhão bovino",
           "descricao": "Fraldinha envolvida no bacon",
           "porcao": "Un. 100g",
           "preco": 18,
-          "foto": "img/produtos/medalhao-bovino.webp"
+          "foto": "img/produtos/medalhao-bovino.webp",
+          "foto_grande": "img/produtos/grande/medalhao-bovino.webp"
         },
         {
           "nome": "Medalhão de frango",
           "descricao": "Peito de frango envolvido no bacon",
           "porcao": "Un. 100g",
           "preco": 18,
-          "foto": "img/produtos/medalhao-frango.webp"
+          "foto": "img/produtos/medalhao-frango.webp",
+          "foto_grande": "img/produtos/grande/medalhao-frango.webp"
         },
         {
           "nome": "Costela",
           "descricao": "Costela desossada cortada em cubos",
           "porcao": "Un. 100g",
           "preco": 18,
-          "foto": "img/produtos/costela.webp"
+          "foto": "img/produtos/costela.webp",
+          "foto_grande": "img/produtos/grande/costela.webp"
         },
         {
           "nome": "Mussarela defumada",
           "descricao": "Mussarela defumada em bolinhas",
           "porcao": "Un. 100g",
           "preco": 18,
-          "foto": "img/produtos/mussarela-defumada.webp"
+          "foto": "img/produtos/mussarela-defumada.webp",
+          "foto_grande": "img/produtos/grande/mussarela-defumada.webp"
         },
         {
           "nome": "Panceta",
           "descricao": "Cortada em cubos com tempero à moda da casa",
           "porcao": "Un. 100g",
           "preco": 18,
-          "foto": "img/produtos/panceta.webp"
+          "foto": "img/produtos/panceta.webp",
+          "foto_grande": "img/produtos/grande/panceta.webp"
         }
       ]
     },
@@ -136,7 +149,8 @@
           "descricao": "Espeto de picanha",
           "porcao": "Un. 100g",
           "preco": 24,
-          "foto": "img/produtos/picanha.webp"
+          "foto": "img/produtos/picanha.webp",
+          "foto_grande": "img/produtos/grande/picanha.webp"
         },
         {
           "nome": "Medalhão de abobrinha",
@@ -144,7 +158,8 @@
           "porcao": null,
           "preco": 16,
           "selo": "Vegetariano",
-          "foto": "img/produtos/medalhao-abobrinha.webp"
+          "foto": "img/produtos/medalhao-abobrinha.webp",
+          "foto_grande": "img/produtos/grande/medalhao-abobrinha.webp"
         }
       ]
     }
