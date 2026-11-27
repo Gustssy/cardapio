@@ -309,47 +309,87 @@
     dlg.setAttribute('aria-labelledby', 'cartao-nome');
     dlg.innerHTML = '<div class="vidro">' +
       '<button class="cartao-fechar" type="button" aria-label="Fechar">&times;</button>' +
-      '<figure class="cartao-foto"><img alt=""><figcaption>Imagem ilustrativa</figcaption></figure>' +
+      '<figure class="cartao-foto"><img alt="" decoding="async"><figcaption>Imagem ilustrativa</figcaption></figure>' +
       '<div class="cartao-texto"><span class="cartao-cat"></span><h3 id="cartao-nome" class="cartao-nome"></h3>' +
       '<span class="cartao-selo selo" hidden></span><p class="cartao-desc"></p><p class="cartao-porcao"></p>' +
       '<p class="cartao-preco"></p></div></div>';
     document.body.appendChild(dlg);
-    var vidro = dlg.querySelector('.vidro'), img = dlg.querySelector('img');
+    var vidro = dlg.querySelector('.vidro'), fig = dlg.querySelector('.cartao-foto'), img = dlg.querySelector('img');
     var reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var origem = null;
+    var origem = null, pedido = 0, pausados = [], anim = null;
+
+    // fotos grandes: carregadas e decodificadas antes de aparecer (sem travar e sem "flash")
+    var cache = {};
+    function carregar(src) {
+      if (!cache[src]) {
+        var im = new Image(); im.decoding = 'async'; im.src = src;
+        cache[src] = (im.decode ? im.decode() : new Promise(function (ok) { im.onload = ok; })).then(function () { return im; }, function () { return im; });
+      }
+      return cache[src];
+    }
+    // ao encostar o dedo já começa a carregar (antes do clique terminar)
+    document.addEventListener('pointerdown', function (e) {
+      var b = e.target.closest && e.target.closest('.foto-btn');
+      if (b) { var it = REG[+b.dataset.p].it; carregar(it.foto_grande || it.foto); }
+    }, { passive: true });
+    // e, com a página parada, baixa as demais aos poucos (respeita economia de dados)
+    var con = navigator.connection || {};
+    if (!con.saveData && !/2g/.test(con.effectiveType || '')) {
+      var fila = REG.map(function (r) { return r.it.foto_grande || r.it.foto; });
+      var ocioso = window.requestIdleCallback || function (f) { return setTimeout(f, 300); };
+      (function proximo() { if (!fila.length) return; ocioso(function () { carregar(fila.shift()).then(proximo); }); })();
+    }
+
+    function pausarVideos() {
+      pausados = Array.prototype.filter.call(document.querySelectorAll('video'), function (v) { return !v.paused; });
+      pausados.forEach(function (v) { v.pause(); });                 // fundo parado = vidro leve
+    }
+    function retomarVideos() { pausados.forEach(function (v) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }); pausados = []; }
 
     function abrir(btn) {
-      var r = REG[+btn.dataset.p], it = r.it, cat = r.cat;
+      var r = REG[+btn.dataset.p], it = r.it, cat = r.cat, src = it.foto_grande || it.foto, meu = ++pedido;
       origem = btn;
+      if (anim) { anim.cancel(); anim = null; }
       dlg.style.setProperty('--cat', getComputedStyle(btn.closest('section')).getPropertyValue('--cat') || '#FF6A1A');
-      img.src = it.foto_grande || it.foto; img.alt = it.nome;
-      img.onload = function () { img.style.maxWidth = img.naturalWidth + 'px'; };   // nunca acima do tamanho real
+      // limpa a foto anterior ANTES de abrir; a miniatura certa aparece na hora como base
+      img.classList.remove('pronta'); img.removeAttribute('src'); img.alt = it.nome;
+      fig.style.backgroundImage = 'url("' + it.foto + '")';
       dlg.querySelector('.cartao-cat').textContent = cat.titulo;
       dlg.querySelector('.cartao-nome').textContent = it.nome;
       var selo = dlg.querySelector('.cartao-selo'); selo.hidden = !it.selo; selo.textContent = it.selo || '';
       dlg.querySelector('.cartao-desc').textContent = it.descricao;
       dlg.querySelector('.cartao-porcao').textContent = it.porcao || '';
       dlg.querySelector('.cartao-preco').innerHTML = preco(it.preco);
+      pausarVideos();
       document.documentElement.classList.add('travado');
-      dlg.showModal();
+      if (!dlg.open) dlg.showModal();
+      carregar(src).then(function () {
+        if (meu !== pedido || !dlg.open) return;
+        img.src = src;
+        requestAnimationFrame(function () { img.classList.add('pronta'); });
+      });
       if (!reduzir && vidro.animate) {
+        // só transform e opacity (leve para a GPU); o desfoque do vidro entra no fim
+        dlg.classList.add('animando');
         var a = btn.getBoundingClientRect(), b = vidro.getBoundingClientRect();
         var dx = (a.left + a.width / 2) - (b.left + b.width / 2), dy = (a.top + a.height / 2) - (b.top + b.height / 2);
-        var sc = Math.max(0.15, a.width / b.width);
-        vidro.animate([
-          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ') rotateY(-70deg)', opacity: 0.2 },
-          { transform: 'translate(0,0) scale(1.02) rotateY(6deg)', opacity: 1, offset: 0.75 },
-          { transform: 'none', opacity: 1 }
-        ], { duration: 560, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        var sc = Math.max(0.2, a.width / b.width);
+        anim = vidro.animate([
+          { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + sc + ')', opacity: 0.35 },
+          { transform: 'translate3d(0,0,0) scale(1)', opacity: 1 }
+        ], { duration: 420, easing: 'cubic-bezier(.16,1,.3,1)' });
+        anim.onfinish = function () { anim = null; dlg.classList.remove('animando'); };
       }
     }
     function fechar() {
       if (!dlg.open) return;
-      var fim = function () { dlg.close(); };
+      if (anim) { anim.cancel(); anim = null; }
       if (!reduzir && vidro.animate) {
-        vidro.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.9) rotateY(25deg)', opacity: 0 }],
-          { duration: 220, easing: 'ease-in' }).onfinish = fim;
-      } else fim();
+        dlg.classList.add('animando', 'saindo');
+        anim = vidro.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate3d(0,14px,0) scale(.94)', opacity: 0 }],
+          { duration: 200, easing: 'cubic-bezier(.4,0,1,1)' });
+        anim.onfinish = function () { anim = null; dlg.close(); };
+      } else dlg.close();
     }
     document.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('.foto-btn');
@@ -357,9 +397,13 @@
     });
     dlg.querySelector('.cartao-fechar').addEventListener('click', fechar);
     dlg.addEventListener('click', function (e) { if (e.target === dlg) fechar(); });          // toque fora fecha
-    // Esc fecha pelo próprio navegador; ao fechar (de qualquer jeito) libera a rolagem e devolve o foco
+    // Esc fecha pelo próprio navegador; ao fechar (de qualquer jeito) limpa tudo e retoma os vídeos
     dlg.addEventListener('close', function () {
+      pedido++;
+      dlg.classList.remove('animando', 'saindo');
+      img.classList.remove('pronta'); img.removeAttribute('src'); fig.style.backgroundImage = '';
       document.documentElement.classList.remove('travado');
+      retomarVideos();
       if (origem) origem.focus({ preventScroll: true });
     });
   }
