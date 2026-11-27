@@ -214,6 +214,10 @@
     document.body.classList.add('pronto');
   }
 
+  // abertura: um toque pula direto para o cardápio
+  var ab = document.getElementById('abertura');
+  if (ab) ab.addEventListener('click', function () { ab.classList.add('fim'); document.body.classList.add('pulou'); });
+
   fetch('dados/cardapio.json', { cache: 'no-cache' })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(montar)
