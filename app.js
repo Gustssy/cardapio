@@ -131,6 +131,8 @@
     var itens = document.querySelectorAll('.etapa[data-t]');
     var reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
     var atual = 0, vAtivo = 0, visivel = false, pausadoCliente = reduzir, acabou = false, segurando = null;
+    // alguns navegadores só liberam reprodução automática se 'muted' estiver no elemento E na propriedade
+    vids.forEach(function (el) { el.muted = true; el.defaultMuted = true; el.setAttribute('muted', ''); el.playsInline = true; });
 
     function v() { return vids[vAtivo]; }
     function textoFase(f) {
@@ -144,7 +146,8 @@
     }
     function tocar() {
       if (pausadoCliente || !visivel || acabou) return;
-      var pr = v().play(); if (pr && pr.catch) pr.catch(function () { sinc(); });
+      var el = v(); el.muted = true;
+      var pr = el.play(); if (pr && pr.catch) pr.catch(function () { sinc(); });
     }
     function sinc() {
       var parado = v().paused;
