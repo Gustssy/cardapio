@@ -21,5 +21,5 @@ Produtos ainda sem foto: Mussarela defumada, Panceta e Medalhão de abobrinha.
 - `index.html`, `estilo.css`, `app.js`: a página (não precisa mexer para atualizar o cardápio)
 - `dados/cardapio.json`: produtos, preços, descrições e o lanche
 - `img/`: logo, fotos das etapas do lanche e fotos dos produtos
-- `video/lanche.mp4`: vídeo do preparo (o mesmo do card da TV), roda sem som, em loop, só enquanto está na tela; os tempos de cada etapa ficam em `video_inicio` no JSON
+- `video/lanche.mp4`: vídeo rápido do preparo (o mesmo do popup da TV, 13,6 s), roda sem som, em loop, só enquanto está na tela
 - `fontes/`: Barlow Condensed e Manrope (as mesmas do vídeo)

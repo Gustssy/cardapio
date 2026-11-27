@@ -90,15 +90,18 @@
   }
 
   /* vídeo do preparo: roda em loop, sem som, só enquanto está na tela; mostra a etapa atual */
+  function temSinc(l) { return l.etapas.some(function (e) { return e.video_inicio != null; }); }
+
   function videoLanche(l) {
+    var sinc = temSinc(l);
     var marcas = l.etapas.map(function (e, k) {
       return '<span class="vp-seg" data-k="' + k + '"><i></i></span>';
     }).join('');
     return '<figure class="lanche-video">' +
       '<video muted playsinline loop preload="none" poster="' + esc(l.video_capa) + '" aria-label="Vídeo do preparo do lanche artesanal de churrasco">' +
       '<source src="' + esc(l.video) + '" type="video/mp4"></video>' +
-      '<figcaption class="video-etapa" aria-live="off"><span class="ve-num">01</span><span class="ve-tit">' + esc(l.etapas[0].titulo) + '</span></figcaption>' +
-      '<div class="video-prog" aria-hidden="true">' + marcas + '</div>' +
+      (sinc ? '<figcaption class="video-etapa" aria-live="off"><span class="ve-num">01</span><span class="ve-tit">' + esc(l.etapas[0].titulo) + '</span></figcaption>' +
+      '<div class="video-prog" aria-hidden="true">' + marcas + '</div>' : '') +
       '<button class="video-botao" type="button" aria-label="Pausar vídeo"><span class="ico-pausa"></span></button>' +
       '</figure>';
   }
@@ -132,7 +135,8 @@
       else { num.textContent = ''; tit.textContent = l.video_final.titulo; fig.classList.add('final'); }
       itens.forEach(function (li) { li.classList.toggle('ativa', +li.dataset.k === k); });
     }
-    v.addEventListener('timeupdate', atualizar);
+    var sinc = temSinc(l);
+    if (sinc) v.addEventListener('timeupdate', atualizar);
     function tocar() { var p = v.play(); if (p && p.catch) p.catch(function () { fig.classList.add('parado'); }); }
     function sincBotao() {
       var parado = v.paused;
@@ -157,7 +161,7 @@
         });
       }, { threshold: 0.35 }).observe(fig);
     } else if (!reduzir) { tocar(); }
-    sincBotao(); atualizar();
+    sincBotao(); if (sinc) atualizar();
   }
 
   function abas(d) {
