@@ -68,7 +68,7 @@
     var idx = String(i + 1).padStart(2, '0');
     var etapas = l.etapas.map(function (e, k) {
       return '<li class="etapa" data-k="' + k + '"' + (e.video_inicio != null ? ' data-t="' + e.video_inicio + '" tabindex="0" role="button" aria-label="Ver no vídeo: ' + esc(e.titulo) + '"' : '') + '>' +
-        '<figure class="etapa-foto"><img src="' + esc(e.imagem) + '" alt="" loading="lazy" decoding="async" width="800" height="1000"></figure>' +
+        (l.video ? '' : '<figure class="etapa-foto"><img src="' + esc(e.imagem) + '" alt="" loading="lazy" decoding="async" width="800" height="1000"></figure>') +
         '<div class="etapa-texto"><span class="etapa-num" aria-hidden="true">' + String(k + 1).padStart(2, '0') + '</span>' +
         '<h4 class="etapa-titulo">' + esc(e.titulo) + '</h4>' +
         '<p>' + esc(primeiraMaiuscula(e.texto)) + '</p>' +
