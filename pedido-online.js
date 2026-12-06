@@ -14,6 +14,7 @@
     const STORAGE_CART_KEY = 'edu_cardapio_cart_v1';
     const STORAGE_ORDER_KEY = 'edu_cardapio_active_order_v1';
     const STORAGE_HISTORY_KEY = 'edu_cardapio_orders_v1';
+    const STORAGE_PHONE_KEY = 'edu_cardapio_phone_v1';
     const DONENESS_OPTIONS = ['Mal Passado', 'Ao Ponto', 'Bem Passado'];
     const LANCHE_REMOVALS = ['Sem Vinagrete', 'Sem Maionese', 'Sem Queijo'];
 
@@ -682,6 +683,7 @@
         document.getElementById('po-go-payment').onclick = async function () {
             const clientName = document.getElementById('po-client-name').value.trim();
             const clientPhone = document.getElementById('po-client-phone').value.trim();
+            try { if (clientPhone) localStorage.setItem(STORAGE_PHONE_KEY, clientPhone); } catch (e) {}
             const observation = document.getElementById('po-order-obs').value.trim();
             const isViagem = document.getElementById('po-is-viagem').checked;
             const errEl = document.getElementById('po-checkout-error');
@@ -1193,6 +1195,7 @@
                 <div class="po-od-row"><span>Total</span><strong>${fmt(data.total)}</strong></div>
                 ${method || payStatus ? `<div class="po-od-row"><span>Pagamento</span><strong>${esc([method, payStatus].filter(Boolean).join(' · '))}</strong></div>` : ''}
                 ${data.isViagem ? '<div class="po-od-row"><span>Embalagem</span><strong>Para viagem</strong></div>' : ''}
+                ${data.observation ? `<div class="po-od-row"><span>Observação</span><strong>${esc(data.observation)}</strong></div>` : ''}
             </div>
         `;
     }
@@ -1215,11 +1218,27 @@
         btn.setAttribute('aria-label', n ? `Meus pedidos (${n})` : 'Meus pedidos');
     }
 
+    // Pedidos encontrados pelo telefone (orders-by-phone). Sem token: só exibição.
+    state.phoneOrders = [];
+
+    /** Lista única: pedidos deste aparelho + os do telefone que ainda não estão aqui, do mais novo ao mais antigo. */
+    function historyEntries() {
+        const local = state.history.map((h, idx) => ({ key: 'h' + idx, orderId: h.orderId, last: h.last || {}, savedAt: h.savedAt }));
+        const known = new Set(state.history.map(h => h.orderId));
+        const remote = state.phoneOrders
+            .filter(o => !known.has(o.orderId))
+            .map((o, idx) => ({ key: 'p' + idx, orderId: o.orderId, last: o, savedAt: o.createdAt }));
+        return local.concat(remote).sort((a, b) =>
+            new Date(b.last.createdAt || b.savedAt || 0) - new Date(a.last.createdAt || a.savedAt || 0));
+    }
+
     function historyListHtml() {
-        if (!state.history.length) {
-            return `<p class="po-history-empty">Os pedidos feitos neste aparelho aparecem aqui, com o andamento de cada um.</p>`;
+        const entries = historyEntries();
+        if (!entries.length) {
+            return `<p class="po-history-empty">Digite seu telefone para ver seus pedidos. Os pedidos feitos neste aparelho também aparecem aqui.</p>`;
         }
-        return `<ul class="po-history">${state.history.map((h, idx) => {
+        return `<ul class="po-history">${entries.map(h => {
+            const idx = h.key;
             const d = h.last || {};
             const st = d.status || 'awaiting_payment';
             const items = (d.items || []).map(it => `${it.qty}x ${it.name}`).join(', ');
@@ -1237,17 +1256,78 @@
                 <h3>Meus pedidos</h3>
                 <button type="button" class="po-close" id="po-m-close" aria-label="Fechar">✕</button>
             </div>
+            <form class="po-phone-search" id="po-phone-form" novalidate>
+                <label for="po-phone-q">Seu telefone</label>
+                <div class="po-phone-row">
+                    <input type="tel" id="po-phone-q" class="po-input" placeholder="(11) 99999-9999" autocomplete="tel" value="${esc(savedPhone())}">
+                    <button type="submit" class="po-btn-primary" id="po-phone-go">Buscar</button>
+                </div>
+                <p class="po-phone-msg" id="po-phone-msg" role="status"></p>
+            </form>
             <div id="po-history-root">${historyListHtml()}</div>
         `);
         document.getElementById('po-m-close').onclick = closeModal;
+        document.getElementById('po-phone-form').onsubmit = ev => { ev.preventDefault(); searchByPhone(); };
         bindHistory();
         refreshHistory();
     }
 
+    function savedPhone() {
+        try { return localStorage.getItem(STORAGE_PHONE_KEY) || ''; } catch (e) { return ''; }
+    }
+
+    async function searchByPhone() {
+        const input = document.getElementById('po-phone-q');
+        const msg = document.getElementById('po-phone-msg');
+        const btn = document.getElementById('po-phone-go');
+        if (!input || !msg) return;
+        const phone = input.value.trim();
+        const digits = phone.replace(/\D/g, '');
+        if (digits.length < 10 || digits.length > 13) {
+            msg.textContent = 'Digite o telefone com DDD.';
+            return;
+        }
+        msg.textContent = 'Buscando…';
+        btn.disabled = true;
+        try {
+            const res = await fetch(`${API_BASE}/orders-by-phone`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ phone })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                msg.textContent = data.error || 'Não foi possível buscar agora. Tente de novo.';
+                return;
+            }
+            try { localStorage.setItem(STORAGE_PHONE_KEY, phone); } catch (e) {}
+            state.phoneOrders = Array.isArray(data.orders) ? data.orders : [];
+            const n = state.phoneOrders.length;
+            msg.textContent = n ? `${n} ${n === 1 ? 'pedido encontrado' : 'pedidos encontrados'}.` : 'Nenhum pedido encontrado para este telefone.';
+            const root = document.getElementById('po-history-root');
+            if (root) { root.innerHTML = historyListHtml(); bindHistory(); }
+        } catch (e) {
+            msg.textContent = 'Sem conexão. Tente de novo.';
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
     function bindHistory() {
         modalBox.querySelectorAll('.po-history-item').forEach(b => {
-            b.onclick = () => openHistoryOrder(state.history[Number(b.dataset.h)]);
+            b.onclick = () => {
+                const k = b.dataset.h;
+                if (k[0] === 'h') openHistoryOrder(state.history[Number(k.slice(1))]);
+                else openPhoneOrder(state.phoneOrders.filter(o => !state.history.some(h => h.orderId === o.orderId))[Number(k.slice(1))]);
+            };
         });
+    }
+
+    /** Pedido achado pelo telefone: mostra o retrato da busca (sem token, sem atualização automática). */
+    function openPhoneOrder(order) {
+        if (!order) return;
+        openModal(`<div id="po-tracker-root" data-order-id="${esc(order.orderId)}"></div>`);
+        renderTrackerContent(order);
     }
 
     /** Atualiza os pedidos em andamento (os encerrados já estão guardados). */
