@@ -69,17 +69,6 @@
     cursor: not-allowed;
 }
 
-.po-lanche-cta {
-    display: flex;
-    justify-content: center;
-    margin: 18px auto 6px;
-}
-
-.po-lanche-cta .po-add-btn {
-    padding: 12px 22px;
-    font-size: 0.95rem;
-}
-
 /* Barra flutuante da sacola + botão de acompanhar pedido */
 .po-floating-wrap {
     position: fixed;
@@ -423,4 +412,156 @@
     border-radius: 12px;
     padding: 10px;
     color: #111827;
+}
+
+/* Pedidos online pausados ou feira fechada: some com os botões de compra (o carrinho fica salvo
+   e o servidor bloqueia de qualquer forma). */
+body.po-orders-off .po-add-btn { display: none !important; }
+
+/* ---------------------------------------------------------------- Meus pedidos */
+.topo .po-my-orders {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(19, 18, 17, 0.6);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    color: #f5f2ed;
+    font: 700 0.82rem/1 'Manrope', system-ui, sans-serif;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.po-my-orders svg { width: 17px; height: 17px; color: #FFB21E; }
+.po-my-orders-n {
+    min-width: 19px;
+    padding: 3px 5px;
+    border-radius: 999px;
+    background: #F07A2A;
+    color: #170B05;
+    font-size: 0.7rem;
+    text-align: center;
+}
+.po-my-orders:focus-visible { outline: 3px solid #FF6A1A; outline-offset: 3px; }
+
+.po-history-empty { margin: 4px 0 8px; color: rgba(245, 242, 237, 0.72); font-size: 0.92rem; line-height: 1.45; }
+.po-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.po-history-item {
+    width: 100%;
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    text-align: left;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.po-history-item:hover { background: rgba(255, 255, 255, 0.07); }
+.po-h-top, .po-h-bottom { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.po-h-top span { font-size: 0.8rem; color: rgba(245, 242, 237, 0.6); }
+.po-h-items { font-size: 0.84rem; color: rgba(245, 242, 237, 0.8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.po-h-status { padding: 4px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; background: rgba(240, 122, 42, 0.18); color: #FFC48A; }
+.po-h-status.st-done { background: rgba(52, 211, 153, 0.16); color: #a7f3d0; }
+.po-h-status.st-canceled, .po-h-status.st-rejected_refunded, .po-h-status.st-canceled_refunded,
+.po-h-status.st-expired, .po-h-status.st-payment_failed { background: rgba(255, 255, 255, 0.08); color: rgba(245, 242, 237, 0.7); }
+
+.po-order-details {
+    margin: 14px 0;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: grid;
+    gap: 8px;
+    font-size: 0.88rem;
+}
+.po-od-row { display: flex; justify-content: space-between; gap: 12px; }
+.po-od-row span { color: rgba(245, 242, 237, 0.65); }
+.po-od-row strong { text-align: right; }
+.po-od-items { list-style: none; margin: 0; padding: 0 0 8px; display: grid; gap: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.po-od-items li { display: flex; justify-content: space-between; gap: 12px; }
+.po-od-items small { display: block; color: rgba(245, 242, 237, 0.6); }
+#po-see-history { margin-top: 8px; }
+
+/* ---------------------------------------------------------------- Acompanhamento: ilustração por status
+   SVG desenhado no próprio código + animações só com transform/opacity (leves em celular simples).
+   Com "reduzir movimento" ligado, fica a cena parada (que já mostra a etapa). */
+.po-art {
+    margin: 2px -4px 0;
+    border-radius: 16px;
+    background:
+        radial-gradient(90% 70% at 50% 75%, rgba(255, 106, 26, 0.16), transparent 70%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0));
+    overflow: hidden;
+}
+.po-art.art-estornado, .po-art.art-expirado, .po-art.art-cancelado { background: rgba(255, 255, 255, 0.03); }
+#po-tracker-root.is-pix .po-art { display: none; } /* tela do Pix: o QR Code tem prioridade */
+.poa-svg { display: block; width: 100%; max-width: 320px; height: auto; margin: 0 auto; }
+.poa-svg * { transform-box: fill-box; transform-origin: center; }
+
+.po-art-text { display: grid; gap: 3px; margin: 10px 0 12px; text-align: center; }
+.po-art-text strong { font: 800 1.45rem/1.1 'Bricolage Grotesque', 'Manrope', system-ui, sans-serif; letter-spacing: -0.02em; }
+.po-art-text span { font-size: 0.9rem; color: rgba(245, 242, 237, 0.75); }
+.art-servido + .po-tracker-body .po-art-text strong, .art-pronto + .po-tracker-body .po-art-text strong { color: #FFC46B; }
+
+.po-progress { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.po-progress li { display: grid; gap: 6px; text-align: center; font-size: 0.72rem; font-weight: 700; color: rgba(245, 242, 237, 0.45); }
+.po-progress i { display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); }
+.po-progress li.done { color: rgba(245, 242, 237, 0.75); }
+.po-progress li.done i { background: #F07A2A; }
+.po-progress li.active { color: #FFC46B; }
+.po-progress li.active i { background: linear-gradient(90deg, #F07A2A, #FFC46B); }
+.po-reason { font-size: 0.86rem; color: rgba(245, 242, 237, 0.75); margin: 0 0 8px; }
+.po-track-meta { font-size: 0.88rem; color: rgba(245, 242, 237, 0.8); }
+.po-track-meta:empty, .po-track-meta span:empty { display: none; }
+
+/* brasa */
+.art-acendendo .poa-glow { animation: poa-glow-low 2.8s ease-in-out infinite; }
+.art-pago .poa-glow, .art-na-brasa .poa-glow { animation: poa-glow-high 1.9s ease-in-out infinite; }
+.poa-coals ellipse { animation: poa-coal 2.4s ease-in-out infinite; }
+.poa-coals ellipse:nth-child(2n) { animation-delay: -1.1s; }
+.poa-coals ellipse:nth-child(3n) { animation-delay: -.6s; }
+.art-estornado .poa-coals ellipse, .art-expirado .poa-coals ellipse, .art-cancelado .poa-coals ellipse { animation: none; }
+.art-acendendo .poa-coals { opacity: .55; animation: poa-ignite 3.2s ease-in-out infinite alternate; }
+@keyframes poa-glow-low { 0%, 100% { opacity: .25; } 50% { opacity: .6; } }
+@keyframes poa-glow-high { 0%, 100% { opacity: .7; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } }
+@keyframes poa-coal { 0%, 100% { opacity: 1; } 50% { opacity: .78; } }
+@keyframes poa-ignite { from { opacity: .45; } to { opacity: .9; } }
+
+/* chama acendendo */
+.poa-flame { transform-origin: 50% 100%; animation: poa-flame 1.1s ease-in-out infinite alternate; }
+@keyframes poa-flame { from { transform: scale(.82, .7); opacity: .75; } to { transform: scale(1, 1.08); opacity: 1; } }
+
+/* faíscas subindo */
+.poa-spark { opacity: 0; animation: poa-spark 2.2s ease-out infinite; animation-delay: calc(var(--i) * -0.37s); }
+@keyframes poa-spark { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(calc((var(--i) - 2) * 4px), -54px); opacity: 0; } }
+
+/* fumaça */
+.poa-smoke { opacity: 0; animation: poa-smoke 3.4s ease-out infinite; animation-delay: calc(var(--i) * -1.1s); }
+@keyframes poa-smoke { 0% { transform: translateY(8px) scale(.9); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-26px) scale(1.15); opacity: 0; } }
+
+/* espeto girando: a carne "achata" e o brilho troca de lado, como se virasse sobre a brasa */
+.turning .poa-meat { animation: poa-turn 1.6s ease-in-out infinite; }
+.turning .poa-meat-hi { animation: poa-turn-hi 1.6s ease-in-out infinite; }
+@keyframes poa-turn { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.8); } }
+@keyframes poa-turn-hi { 0% { transform: translateY(0); opacity: .9; } 45% { transform: translateY(12px); opacity: 0; } 55% { transform: translateY(-2px); opacity: 0; } 100% { transform: translateY(0); opacity: .9; } }
+
+/* selo (pago / entregue / estornado): entra uma vez, sem repetir */
+.poa-badge { animation: poa-pop .55s cubic-bezier(.2, 1.4, .4, 1) .15s both; }
+@keyframes poa-pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* pronto: brilho piscando */
+.poa-shine path { animation: poa-twinkle 1.8s ease-in-out infinite; }
+.poa-shine path:nth-child(2) { animation-delay: -.9s; }
+@keyframes poa-twinkle { 0%, 100% { transform: scale(.6); opacity: .35; } 50% { transform: scale(1.1); opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .po-art *, .po-art *::before, .po-art *::after { animation: none !important; }
+    .poa-spark, .poa-smoke { opacity: .5; }
 }

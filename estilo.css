@@ -193,6 +193,46 @@ figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 6px
 .opcao-preco { grid-area: preco; font: 800 38px/1 var(--display); letter-spacing: -.04em; color: var(--oc); }
 .opcao-preco .rs { font-size: 12px; }
 
+/* ---------------------------------------------------------------- Lanches: vitrine + "Escolha seu lanche" */
+.lanches-vitrine { margin-top: 18px; display: grid; gap: 16px; }
+.lanches-hero { position: relative; margin: 0; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 22px; background: var(--grafite);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--cat) 55%, transparent), 0 30px 60px -28px var(--cat); }
+.lanches-hero img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%; }
+.lanches-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 70% at 50% 110%, color-mix(in srgb, var(--cat) 28%, transparent), transparent 60%); }
+.lanches-hero figcaption { z-index: 1; }
+.lanches-titulo { font: 800 clamp(28px, 8vw, 38px)/1 var(--display); letter-spacing: -.04em; text-wrap: balance; }
+.ingredientes { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.ingredientes li { padding: 7px 11px; border-radius: 999px; font: 700 12.5px/1 var(--texto); color: #F6E3CF;
+  background: color-mix(in srgb, var(--cat) 16%, rgba(24,21,19,.75)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cat) 35%, transparent); }
+.lanches-extra { margin-top: 12px; font-size: 13.5px; line-height: 1.45; color: var(--cinza); }
+.lanches-extra strong { display: inline-block; margin: 0 8px 4px 0; padding: 4px 8px; border-radius: 5px; background: var(--laranja); color: #1A0F0A; font: 700 12.5px/1 var(--display); }
+
+.lanches { margin-top: 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.lanche-item { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 16px; align-items: center; padding: 12px 14px 12px 12px; border-radius: 18px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--oc) 20%, rgba(24,21,19,.9)), rgba(24,21,19,.82) 60%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oc) 32%, transparent); }
+.li-foto { position: relative; margin: 0; aspect-ratio: 1; border-radius: 14px; overflow: visible; }
+.li-foto > img { width: 100%; height: 100%; object-fit: cover; border-radius: 14px; }
+/* o espeto daquele lanche, em destaque no canto da foto */
+.li-espeto { position: absolute; right: -8px; bottom: -8px; width: 46px; height: 46px; border-radius: 50%; overflow: hidden;
+  box-shadow: 0 0 0 2.5px var(--oc), 0 8px 16px -6px rgba(0,0,0,.8); background: var(--grafite); }
+.li-espeto img { width: 100%; height: 100%; object-fit: cover; }
+.lanche-item .item-nome { font-size: 19px; }
+.lanche-item .item-desc { font-size: 13px; }
+.li-rodape { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; }
+.lanche-item .item-preco { color: var(--oc); font-size: 22px; }
+.lanche-item .po-add-btn { margin-top: 0; }
+.lanche-item.esgotado { opacity: .6; }
+.li-esgotado { font: 700 12px/1 var(--texto); color: var(--cinza); }
+.li-rodape:has(.po-add-btn) .li-esgotado { display: none; }   /* o botão do pedido já diz "Esgotado" */
+.lanche-como { margin-top: 34px; padding-top: 26px; border-top: 1px solid var(--fio); }
+.lanche-como .pergunta { margin-top: 0; font-size: clamp(28px, 8vw, 40px); }
+
+/* enquanto o PDV não confirma os preços, eles ficam ocultos (nada de mostrar um valor e trocar) */
+.po-precos-sync .item-preco { opacity: 0; }
+.item-preco { transition: opacity .25s ease; }
+
 /* ---------------------------------------------------------------- Stories do lanche */
 .stories {
   position: relative; margin: 18px auto 0; aspect-ratio: 9 / 16; width: min(100%, calc(80vh * 9 / 16));
@@ -304,6 +344,9 @@ html.travado { overflow: hidden; }
   .opcoes { grid-template-columns: repeat(3, 1fr); }
   .opcao { grid-template-columns: 1fr; grid-template-areas: "rot" "nome" "preco"; gap: 8px; padding: 22px 20px; }
   .categoria { margin: 34px -24px 0; padding: 40px 24px 32px; border-radius: 32px; }
+  .lanches-vitrine { grid-template-columns: 1.15fr 1fr; align-items: center; gap: 24px; }
+  .lanches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lanche-item { grid-template-columns: 84px minmax(0, 1fr); }
   .lanche-corpo { display: grid; grid-template-columns: 330px 1fr; gap: 28px; align-items: start; margin-top: 18px; }
   .lanche-video { position: sticky; top: 80px; margin: 0; width: 100%; }
   .etapas { margin-top: 0; }
@@ -312,6 +355,8 @@ html.travado { overflow: hidden; }
 @media (max-width: 360px) {
   .item { grid-template-columns: 88px 1fr auto; gap: 10px; }
   .item-nome, .item-preco { font-size: 17px; }
+  .lanche-item { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding: 10px; }
+  .li-espeto { width: 38px; height: 38px; }
 }
 
 @media (prefers-reduced-motion: reduce) { .fundo { display: none; } body { background: var(--carvao) url(video/fundo.webp) center / cover fixed; } }

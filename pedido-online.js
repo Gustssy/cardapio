@@ -13,6 +13,7 @@
     const DEFAULT_SUPABASE_FUNCTIONS_URL = 'https://esszyrczuipzmsvkxnwn.supabase.co/functions/v1';
     const STORAGE_CART_KEY = 'edu_cardapio_cart_v1';
     const STORAGE_ORDER_KEY = 'edu_cardapio_active_order_v1';
+    const STORAGE_HISTORY_KEY = 'edu_cardapio_orders_v1';
     const DONENESS_OPTIONS = ['Mal Passado', 'Ao Ponto', 'Bem Passado'];
     const LANCHE_REMOVALS = ['Sem Vinagrete', 'Sem Maionese', 'Sem Queijo'];
 
@@ -34,10 +35,54 @@
             .trim();
     }
 
+    const LOWER_WORDS = new Set(['de', 'da', 'do', 'com', 'e']);
+    /** "Lanche coração " -> "Lanche Coração" (mesma apresentação da lista do cardápio). */
+    function displayName(s) {
+        return String(s || '').trim().replace(/\s+/g, ' ').split(' ').map((w, i) => {
+            const lw = w.toLowerCase();
+            return i > 0 && LOWER_WORDS.has(lw) ? lw : lw.charAt(0).toUpperCase() + lw.slice(1);
+        }).join(' ');
+    }
+
     const API_BASE = String(window.PDV_ONLINE_API || DEFAULT_SUPABASE_FUNCTIONS_URL).replace(/\/+$/, '');
 
+    const STATUS_REFRESH_MS = 60 * 1000;
+    const TERMINAL_STATUSES = ['done', 'canceled', 'rejected_refunded', 'canceled_refunded', 'expired', 'payment_failed'];
+    // pedido entregue: a barra some sozinha (sem janela por cima)
+    const DONE_BAR_HIDE_MS = Number(window.PDV_ONLINE_DONE_HIDE_MS) || 6000;
+
+    // Rótulos dos status reais (inclui os antigos dos pedidos de teste, para o histórico)
+    const STATUS_LABELS = {
+        awaiting_payment: 'Aguardando pagamento',
+        paid_pending_accept: 'Pago · Aguardando confirmação',
+        accepted: 'Em preparo',
+        ready: 'Pronto · Retire no balcão',
+        done: 'Entregue',
+        canceled: 'Cancelado',
+        rejected_refunded: 'Recusado · Estornado',
+        canceled_refunded: 'Cancelado · Estornado',
+        expired: 'Pix expirado',
+        payment_failed: 'Pagamento não concluído',
+        pending: 'Aguardando confirmação',
+        waiting_payment: 'Aguardando pagamento',
+        seen: 'Recebido',
+        preparing: 'Em preparo'
+    };
+    // o servidor grava "PIX", "Crédito" ou "Débito"
+    const PAYMENT_METHOD_LABELS = { pix: 'Pix', credito: 'Cartão de crédito', debito: 'Cartão de débito', credit_card: 'Cartão de crédito', debit_card: 'Cartão de débito' };
+    const paymentMethodLabel = m => PAYMENT_METHOD_LABELS[norm(m).replace(/ /g, '_')] || (m ? String(m) : '');
+    const PAYMENT_STATUS_LABELS = {
+        approved: 'Pagamento aprovado', pending: 'Pagamento pendente', in_process: 'Pagamento em análise',
+        rejected: 'Pagamento recusado', cancelled: 'Pagamento cancelado', refunded: 'Valor estornado', manual: 'Pago no balcão'
+    };
+    const statusLabel = st => STATUS_LABELS[st] || 'Em andamento';
+    function isTerminal(st) { return TERMINAL_STATUSES.includes(st); }
+
     const state = {
-        open: false,
+        open: false,          // pode pedir agora (feira aberta E vendas online ativas)
+        feiraOpen: false,
+        pausedMessage: '',
+        statusCheckedAt: 0,
         feira: null,
         mpPublicKey: '',
         pixEnabled: false,
@@ -71,6 +116,66 @@
             else localStorage.removeItem(STORAGE_ORDER_KEY);
         } catch (e) {}
     }
+
+    // --- Meus pedidos (neste aparelho) ---
+    // Cada pedido feito aqui guarda o próprio token de acesso; a consulta continua passando pelo
+    // order-status, que só responde com o token certo. Nada de pedido de terceiros.
+    const HISTORY_MAX = 40;
+    state.history = [];
+    try {
+        const savedHistory = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]');
+        if (Array.isArray(savedHistory)) state.history = savedHistory.filter(h => h && h.orderId && h.accessToken);
+    } catch (e) {}
+
+    function saveHistory() {
+        try { localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(state.history.slice(0, HISTORY_MAX))); } catch (e) {}
+    }
+
+    /** Só o necessário para exibir o histórico (o QR Code do Pix não fica guardado). */
+    function historySnapshot(data) {
+        if (!data) return null;
+        return {
+            orderId: data.orderId,
+            status: data.status,
+            paymentStatus: data.paymentStatus || null,
+            paymentMethod: data.paymentMethod || null,
+            total: Number(data.total || 0),
+            items: Array.isArray(data.items) ? data.items.map(it => ({
+                name: it.name, qty: it.qty, price: it.price,
+                addons: (it.addons || []).map(a => ({ name: a.name, qty: a.qty, price: a.price })),
+                observation: it.observation || ''
+            })) : [],
+            clientName: data.clientName || '',
+            pagerNumber: data.pagerNumber || null,
+            isViagem: Boolean(data.isViagem),
+            createdAt: data.createdAt || null,
+            doneAt: data.doneAt || null
+        };
+    }
+
+    function rememberOrder(orderId, accessToken, data) {
+        if (!orderId || !accessToken) return;
+        let entry = state.history.find(h => h.orderId === orderId);
+        if (!entry) {
+            entry = { orderId, accessToken, savedAt: new Date().toISOString(), last: null };
+            state.history.unshift(entry);
+        }
+        const snap = historySnapshot(data);
+        if (snap && snap.status) {
+            const prev = entry.last || {};
+            if (!snap.items.length && prev.items) snap.items = prev.items;
+            if (!snap.createdAt) snap.createdAt = prev.createdAt || entry.savedAt;
+            entry.last = snap;
+        }
+        saveHistory();
+    }
+
+    // preços ficam ocultos até o PDV responder (no máximo 4 s; depois valem os do JSON)
+    document.documentElement.classList.add('po-precos-sync');
+    setTimeout(revealPrices, 4000);
+
+    // pedido em andamento de versões anteriores entra no histórico
+    if (state.activeOrder) rememberOrder(state.activeOrder.orderId, state.activeOrder.accessToken, state.activeOrder.lastData);
 
     const NAME_ALIASES = {
         'medalhao bovino': ['med carne', 'medalhao carne', 'medalhao bovino'],
@@ -153,19 +258,9 @@
 
         if (state.activeOrder && state.activeOrder.orderId) {
             const st = state.activeOrder.lastData ? state.activeOrder.lastData.status : 'awaiting_payment';
-            const labels = {
-                awaiting_payment: 'Aguardando pagamento',
-                paid_pending_accept: 'Pago · Aguardando caixa',
-                accepted: 'Em preparo',
-                ready: 'PRONTO! Retire no balcão',
-                done: 'Pedido entregue',
-                rejected_refunded: 'Recusado · Estornado',
-                canceled_refunded: 'Cancelado · Estornado',
-                expired: 'Pix expirado'
-            };
             parts.push(`
                 <button type="button" class="po-floating-btn tracker" id="po-open-tracker">
-                    <span>Pedido #${esc(state.activeOrder.orderId.slice(-6).toUpperCase())} · ${esc(labels[st] || st)}</span>
+                    <span>Pedido #${esc(state.activeOrder.orderId.slice(-6).toUpperCase())} · ${esc(statusLabel(st))}</span>
                     <span class="po-pill-count">Acompanhar</span>
                 </button>
             `);
@@ -187,38 +282,108 @@
         if (trackBtn) trackBtn.addEventListener('click', openTrackerModal);
     }
 
+    /** Identificador da tentativa de compra (o servidor usa para não cobrar duas vezes). */
+    function newCheckoutId() {
+        const bytes = new Uint8Array(20);
+        (window.crypto || window.msCrypto).getRandomValues(bytes);
+        return 'chk_' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+
+    /** Consulta o estado ao vivo (feira aberta, vendas online pausadas, estoque). */
+    async function refreshCatalogStatus() {
+        try {
+            const res = await fetch(`${API_BASE}/catalog-status`, { cache: 'no-store' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            const wasOpen = state.open;
+            state.open = Boolean(data.open);
+            state.feiraOpen = data.feiraOpen !== undefined ? Boolean(data.feiraOpen) : Boolean(data.open);
+            state.pausedMessage = (data.onlineSales && data.onlineSales.message) || '';
+            state.feira = data.feira || null;
+            state.mpPublicKey = data.mpPublicKey || '';
+            state.pixEnabled = Boolean(data.pixEnabled);
+            state.cardEnabled = Boolean(data.cardEnabled);
+            state.pdvProducts = Array.isArray(data.products) ? data.products : [];
+            state.statusCheckedAt = Date.now();
+            state.catalogFailed = false;
+            document.body.classList.toggle('po-orders-off', !state.open);
+            // menu na tela: reaplica preços/lanches do PDV (podem ter mudado) e os botões
+            if (menuReady()) enhanceMenuDom();
+            else if (wasOpen !== state.open) renderBanner();
+            return true;
+        } catch (e) {
+            // sem resposta: mantém o último estado conhecido (o servidor bloqueia de qualquer forma)
+            // e mostra os preços do JSON, se ainda não houver os do PDV
+            state.catalogFailed = true;
+            if (menuReady()) revealPrices();
+            return false;
+        }
+    }
+
+    function menuReady() {
+        return document.body.classList.contains('pronto') || Boolean(document.querySelector('#conteudo li.item'));
+    }
+
     function renderBanner() {
         const topo = document.querySelector('header.topo');
         if (!topo) return;
         let banner = document.getElementById('po-status-banner');
+        if (!banner && state.open) return;
         if (!banner) {
             banner = document.createElement('div');
             banner.id = 'po-status-banner';
             topo.insertAdjacentElement('afterend', banner);
         }
         if (state.open) {
-            const loc = state.feira && state.feira.location ? ` em ${state.feira.location}` : '';
-            banner.className = 'po-banner is-open';
-            banner.innerHTML = `<span class="po-dot"></span><span>Feira aberta${esc(loc)} · Peça e pague pelo celular (Pix ou Cartão)</span>`;
+            // recebendo pedidos: nenhum aviso (sem "Feira aberta"), e sem deixar espaço vazio
+            banner.remove();
+            return;
+        }
+        if (state.feiraOpen) {
+            banner.className = 'po-banner is-closed';
+            banner.innerHTML = `<span>Pedidos online temporariamente pausados${state.pausedMessage ? ` · ${esc(state.pausedMessage)}` : ''}</span>`;
         } else {
             banner.className = 'po-banner is-closed';
             banner.innerHTML = '<span>Cardápio para consulta · Pedidos online abrem durante a feira</span>';
         }
     }
 
+    /** Preços do PDV no cardápio + lista de lanches da categoria "Lanches" do PDV. */
+    let lastLanchesSig = null;
+    function syncMenuWithPdv() {
+        const api = window.EduCardapio;
+        if (!api || !state.pdvProducts.length) return false;
+        api.aplicarPrecos(it => {
+            const p = matchPdvProduct(it.nome, it.pdv_id);
+            return p ? p.price : null;
+        });
+        const lanches = state.pdvProducts.filter(p => norm(p.category) === 'lanches');
+        const sig = JSON.stringify(lanches.map(p => [p.id, p.name, p.price, p.available]));
+        if (lanches.length && sig !== lastLanchesSig && api.mostrarLanches(lanches)) lastLanchesSig = sig;
+        return true;
+    }
+
+    function revealPrices() { document.documentElement.classList.remove('po-precos-sync'); }
+
     function enhanceMenuDom() {
         renderBanner();
         renderFloatingBar();
+        renderMyOrdersButton();
+        if (syncMenuWithPdv() || state.catalogFailed) revealPrices();
         if (!state.open) return;
 
-        // Injeta botões "+ Pedir" nos espetos renderizados pelo cardápio atual
-        const cards = document.querySelectorAll('#conteudo li.item, #conteudo li.destaque');
+        // Injeta botões "+ Pedir" nos espetos e lanches renderizados pelo cardápio
+        const cards = document.querySelectorAll('#conteudo li.item, #conteudo li.destaque, #conteudo li.lanche-item[data-pdv-id]');
         cards.forEach(card => {
             if (card.querySelector('.po-add-btn')) return;
             const nameEl = card.querySelector('.item-nome');
             if (!nameEl) return;
             const itemName = nameEl.textContent.trim();
-            const pdvProd = matchPdvProduct(itemName, card.dataset.pdvId);
+            const pdvProd = card.classList.contains('lanche-item')
+                ? state.pdvProducts.find(p => String(p.id) === card.dataset.pdvId)
+                : matchPdvProduct(itemName, card.dataset.pdvId);
             if (!pdvProd) return;
 
             const btn = document.createElement('button');
@@ -226,32 +391,17 @@
             btn.className = `po-add-btn${pdvProd.available ? '' : ' is-out'}`;
             btn.disabled = !pdvProd.available;
             btn.textContent = pdvProd.available ? '+ Pedir' : 'Esgotado';
+            const isLancheCard = card.classList.contains('lanche-item');
             btn.addEventListener('click', e => {
                 e.stopPropagation();
-                openItemModal(pdvProd);
+                if (isLancheCard && pdvProd.isCustomizable && /^lanche\b/.test(norm(pdvProd.name))) openLancheModal(pdvProd);
+                else openItemModal(pdvProd);
             });
 
-            const textWrap = card.querySelector('.item-texto, .destaque-texto');
+            const textWrap = card.querySelector('.li-rodape') || card.querySelector('.item-texto, .destaque-texto');
             if (textWrap) textWrap.appendChild(btn);
             else card.appendChild(btn);
         });
-
-        // Seção do Lanche Artesanal
-        const lancheSection = document.querySelector('#conteudo section.lanche, #conteudo #lanche');
-        if (lancheSection && !lancheSection.querySelector('.po-lanche-cta')) {
-            const lancheProducts = state.pdvProducts.filter(p => /lanche/i.test(p.name) || /lanche/i.test(p.category));
-            if (lancheProducts.length > 0) {
-                const wrap = document.createElement('div');
-                wrap.className = 'po-lanche-cta';
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'po-add-btn';
-                btn.textContent = '+ Montar Lanche Artesanal';
-                btn.addEventListener('click', () => openLancheModal(lancheProducts));
-                wrap.appendChild(btn);
-                lancheSection.appendChild(wrap);
-            }
-        }
     }
 
     // --- Modal de Item (Espeto / Produto simples) ---
@@ -328,10 +478,10 @@
         draw();
     }
 
-    // --- Modal de Lanche Artesanal (produtos compostos reais por sabor + até 1 espeto extra) ---
-    function openLancheModal(lancheProducts) {
-        const sortedLanches = [...lancheProducts].sort((a, b) => Number(a.price) - Number(b.price) || a.name.localeCompare(b.name));
-        let selectedLanche = sortedLanches.find(p => p.available) || sortedLanches[0];
+    // --- Modal "Escolha seu lanche": o cliente já escolheu o lanche na lista; aqui só personaliza
+    // (ponto, retirar ingredientes, +1 espeto extra). Preço e estoque são revalidados no servidor.
+    function openLancheModal(product) {
+        const selectedLanche = product;
         let extraEspetoId = '';
         let qty = 1;
         const selectedVars = new Set();
@@ -346,15 +496,11 @@
 
         openModal(`
             <div class="po-modal-head">
-                <h3>Montar Lanche Artesanal</h3>
+                <h3>${esc(displayName(selectedLanche.name))}</h3>
                 <button type="button" class="po-close" id="po-m-close" aria-label="Fechar">✕</button>
             </div>
-            <div class="po-field">
-                <label>Escolha o sabor do lanche *</label>
-                <select id="po-lanche-base" class="po-select">
-                    ${sortedLanches.map(p => `<option value="${esc(p.id)}" ${p.id === selectedLanche.id ? 'selected' : ''} ${p.available ? '' : 'disabled'}>${esc(p.name.trim())} — ${fmt(p.price)}${p.available ? '' : ' (Esgotado)'}</option>`).join('')}
-                </select>
-            </div>
+            <p style="margin:0 0 4px;color:#F6C552;font-weight:800;font-size:1.1rem;">${fmt(selectedLanche.price)}</p>
+            <p style="margin:0 0 14px;font-size:0.86rem;color:rgba(245,242,237,0.72);">Pão francês, vinagrete artesanal, mussarela maçaricada e maionese de churrasco. Personalize se quiser:</p>
             <div class="po-field">
                 <label>Espeto extra no lanche (opcional — até 1)</label>
                 <select id="po-lanche-extra" class="po-select">
@@ -363,7 +509,7 @@
                 </select>
             </div>
             <div class="po-field">
-                <label>Ponto & Preferências</label>
+                <label>Ponto e preferências (opcional)</label>
                 <div class="po-chips" id="po-lanche-chips">
                     ${[...DONENESS_OPTIONS, ...LANCHE_REMOVALS].map(opt => `<button type="button" class="po-chip" data-var="${esc(opt)}">${esc(opt)}</button>`).join('')}
                 </div>
@@ -393,10 +539,6 @@
         }
 
         document.getElementById('po-m-close').onclick = closeModal;
-        document.getElementById('po-lanche-base').onchange = e => {
-            selectedLanche = sortedLanches.find(p => String(p.id) === e.target.value) || selectedLanche;
-            refreshBtn();
-        };
         document.getElementById('po-lanche-extra').onchange = e => {
             extraEspetoId = e.target.value;
             refreshBtn();
@@ -421,7 +563,7 @@
 
             state.cart.push({
                 productId: selectedLanche.id,
-                name: selectedLanche.name.trim(),
+                name: displayName(selectedLanche.name),
                 price: selectedLanche.price,
                 qty,
                 variations: [...selectedVars],
@@ -530,7 +672,7 @@
             };
         });
 
-        document.getElementById('po-go-payment').onclick = () => {
+        document.getElementById('po-go-payment').onclick = async function () {
             const clientName = document.getElementById('po-client-name').value.trim();
             const clientPhone = document.getElementById('po-client-phone').value.trim();
             const observation = document.getElementById('po-order-obs').value.trim();
@@ -544,6 +686,17 @@
             }
             if (clientPhone.replace(/\D/g, '').length < 10) {
                 errEl.textContent = 'Informe um WhatsApp válido com DDD.';
+                errEl.style.display = 'block';
+                return;
+            }
+            // confere ao vivo antes de ir para o pagamento (a página pode estar aberta há muito tempo)
+            this.disabled = true;
+            await refreshCatalogStatus();
+            this.disabled = false;
+            if (!state.open) {
+                errEl.textContent = state.feiraOpen
+                    ? (state.pausedMessage || 'Os pedidos online estão temporariamente pausados. Seu carrinho continua salvo.')
+                    : 'Estamos fechados no momento. Seu carrinho continua salvo.';
                 errEl.style.display = 'block';
                 return;
             }
@@ -596,6 +749,41 @@
             errEl.textContent = msg;
             errEl.style.display = 'block';
         }
+
+        // Uma tentativa de compra = um checkoutId. Reenvios (rede instável, duplo toque) usam o
+        // mesmo id e o servidor devolve o mesmo pedido, sem cobrar de novo. Só uma recusa
+        // definitiva gera um id novo para a próxima tentativa.
+        let checkoutId = newCheckoutId();
+
+        async function submitOrder(extra) {
+            for (let attempt = 0; attempt < 3; attempt++) {
+                let res;
+                let data = {};
+                try {
+                    res = await fetch(`${API_BASE}/create-order`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ...customer, ...extra, items: state.cart, checkoutId })
+                    });
+                    data = await res.json().catch(() => ({}));
+                } catch (netErr) {
+                    if (attempt < 2) { await wait(1500 * (attempt + 1)); continue; }
+                    throw new Error('Sem conexão. Verifique a internet e toque de novo — você não será cobrado duas vezes.');
+                }
+                if (res.ok) return data;
+                if (data.retryable && attempt < 2) { await wait(2000 * (attempt + 1)); continue; }
+                if (data.code === 'ONLINE_PAUSED' || data.code === 'FEIRA_CLOSED') {
+                    state.open = false;
+                    state.feiraOpen = data.code === 'ONLINE_PAUSED';
+                    state.pausedMessage = data.code === 'ONLINE_PAUSED' ? (data.error || '') : '';
+                    document.body.classList.add('po-orders-off');
+                    renderBanner();
+                }
+                if (!data.retryable) checkoutId = newCheckoutId();
+                throw new Error(data.error || 'Não foi possível concluir o pedido.');
+            }
+            throw new Error('Não foi possível concluir o pedido. Tente novamente.');
+        }
         function clearErr() {
             errEl.style.display = 'none';
         }
@@ -614,17 +802,7 @@
                 this.textContent = 'Gerando Pix...';
                 clearErr();
                 try {
-                    const res = await fetch(`${API_BASE}/create-order`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            ...customer,
-                            paymentMethod: 'pix',
-                            items: state.cart
-                        })
-                    });
-                    const data = await res.json();
-                    if (!res.ok) throw new Error(data.error || 'Falha ao gerar Pix.');
+                    const data = await submitOrder({ paymentMethod: 'pix' });
                     onOrderCreated(data);
                 } catch (err) {
                     showErr(err.message);
@@ -655,20 +833,15 @@
                         onSubmit: async formData => {
                             clearErr();
                             const isDebit = formData && formData.payment_type_id === 'debit_card';
-                            const res = await fetch(`${API_BASE}/create-order`, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                    ...customer,
+                            let data;
+                            try {
+                                data = await submitOrder({
                                     paymentMethod: isDebit ? 'debit_card' : 'credit_card',
-                                    cardPaymentData: formData,
-                                    items: state.cart
-                                })
-                            });
-                            const data = await res.json();
-                            if (!res.ok) {
-                                showErr(data.error || 'Pagamento não aprovado.');
-                                throw new Error(data.error || 'Pagamento recusado');
+                                    cardPaymentData: formData
+                                });
+                            } catch (err) {
+                                showErr(err.message || 'Pagamento não aprovado.');
+                                throw err;
                             }
                             onOrderCreated(data);
                         }
@@ -702,34 +875,69 @@
             accessToken: data.accessToken,
             lastData: data
         };
+        rememberOrder(data.orderId, data.accessToken, Object.assign({ createdAt: new Date().toISOString() }, data));
         state.cart = [];
         saveCart();
         saveActiveOrder();
         renderFloatingBar();
+        renderMyOrdersButton();
         startPollingActiveOrder();
         openTrackerModal();
     }
 
+    /** Consulta um pedido com o token dele (o servidor recusa sem o token certo). */
+    async function fetchOrderStatus(orderId, accessToken) {
+        // token no cabeçalho (não fica em histórico/log de URL)
+        let res = await fetch(`${API_BASE}/order-status?id=${encodeURIComponent(orderId)}`, {
+            headers: { 'X-Order-Token': accessToken }
+        });
+        if (res.status === 400) {
+            // backend ainda na versão anterior (só lê o token pela URL)
+            res = await fetch(`${API_BASE}/order-status?id=${encodeURIComponent(orderId)}&token=${encodeURIComponent(accessToken)}`);
+        }
+        if (!res.ok) return null;
+        return res.json();
+    }
+
+    function trackerShowing(orderId) {
+        const root = modalBox && modalBackdrop.classList.contains('open') && modalBox.querySelector('#po-tracker-root');
+        return root && root.dataset.orderId === orderId ? root : null;
+    }
+
+    /** Pedido entregue: sem janela por cima; a barra some sozinha e o pedido fica em "Meus pedidos". */
+    function scheduleDoneBarHide() {
+        if (state.doneHideTimer) return;
+        const orderId = state.activeOrder && state.activeOrder.orderId;
+        state.doneHideTimer = setTimeout(() => {
+            state.doneHideTimer = null;
+            if (!state.activeOrder || state.activeOrder.orderId !== orderId) return;
+            state.activeOrder = null;
+            saveActiveOrder();
+            renderFloatingBar();
+        }, DONE_BAR_HIDE_MS);
+    }
+
     function startPollingActiveOrder() {
         if (state.pollTimer) clearInterval(state.pollTimer);
+        state.pollTimer = null;
         if (!state.activeOrder) return;
+        if (state.activeOrder.lastData && state.activeOrder.lastData.status === 'done') { scheduleDoneBarHide(); return; }
 
         async function poll() {
             if (!state.activeOrder) return;
             try {
                 const { orderId, accessToken } = state.activeOrder;
-                const res = await fetch(`${API_BASE}/order-status?id=${encodeURIComponent(orderId)}&token=${encodeURIComponent(accessToken)}`);
-                if (!res.ok) return;
-                const data = await res.json();
+                const data = await fetchOrderStatus(orderId, accessToken);
+                if (!data || !state.activeOrder || state.activeOrder.orderId !== orderId) return;
                 state.activeOrder.lastData = data;
                 saveActiveOrder();
+                rememberOrder(orderId, accessToken, data);
                 renderFloatingBar();
-                if (modalBackdrop && modalBackdrop.classList.contains('open') && modalBox.querySelector('#po-tracker-root')) {
-                    renderTrackerContent(data);
-                }
-                if (['done', 'rejected_refunded', 'canceled_refunded', 'expired', 'payment_failed'].includes(data.status)) {
+                if (trackerShowing(orderId)) renderTrackerContent(data);
+                if (isTerminal(data.status)) {
                     clearInterval(state.pollTimer);
                     state.pollTimer = null;
+                    if (data.status === 'done') scheduleDoneBarHide();
                 }
             } catch (e) {}
         }
@@ -740,9 +948,122 @@
 
     function openTrackerModal() {
         if (!state.activeOrder) return;
-        openModal('<div id="po-tracker-root">Carregando status do pedido...</div>');
+        openModal(`<div id="po-tracker-root" data-order-id="${esc(state.activeOrder.orderId)}">Carregando status do pedido...</div>`);
         if (state.activeOrder.lastData) renderTrackerContent(state.activeOrder.lastData);
         startPollingActiveOrder();
+    }
+
+    // --- Acompanhamento: uma ilustração animada por status (SVG + CSS, sem biblioteca) ---
+    // Só transform/opacity nas animações (leve em celular simples). O desenho fica num espaço
+    // próprio que NÃO é redesenhado a cada consulta: a animação só troca quando o status muda.
+    // Com "reduzir movimento" ligado, fica a imagem parada (CSS).
+    function artKey(st) {
+        switch (st) {
+            case 'awaiting_payment': case 'waiting_payment': case 'pending': return 'acendendo';
+            case 'paid_pending_accept': case 'seen': return 'pago';
+            case 'accepted': case 'preparing': return 'na-brasa';
+            case 'ready': return 'pronto';
+            case 'done': return 'servido';
+            case 'rejected_refunded': case 'canceled_refunded': return 'estornado';
+            case 'expired': return 'expirado';
+            default: return 'cancelado'; // canceled, payment_failed
+        }
+    }
+
+    const ART_TEXT = {
+        acendendo: ['Acendendo a brasa', 'Assim que o pagamento cair, seu pedido vai para a churrasqueira.'],
+        pago: ['Pagamento aprovado', 'A brasa já está forte. Aguardando o caixa confirmar seu pedido.'],
+        'na-brasa': ['Na brasa', 'Seu pedido foi aceito e está sendo preparado na churrasqueira.'],
+        pronto: ['Prontinho!', 'Retire no balcão.'],
+        servido: ['Bom apetite!', 'Pedido entregue. Obrigado pela preferência!'],
+        estornado: ['Pedido não seguiu', 'O valor foi estornado automaticamente no Mercado Pago.'],
+        expirado: ['Pagamento não concluído', 'O Pix expirou ou o pagamento não foi aprovado. Nada foi cobrado.'],
+        cancelado: ['Pedido cancelado', 'Fale com a gente no balcão ou pelo WhatsApp.']
+    };
+
+    // Peças do desenho (viewBox 0 0 240 150)
+    const ART_DEFS = `<defs>
+        <radialGradient id="poa-coal" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#FFE29A"/><stop offset=".45" stop-color="#FF7A1A"/><stop offset="1" stop-color="#7A1D08"/></radialGradient>
+        <radialGradient id="poa-glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FF8A2A" stop-opacity=".75"/><stop offset="1" stop-color="#FF5A1F" stop-opacity="0"/></radialGradient>
+        <linearGradient id="poa-meat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B9592B"/><stop offset="1" stop-color="#6E2A12"/></linearGradient>
+        <linearGradient id="poa-bread" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2B467"/><stop offset="1" stop-color="#C9792F"/></linearGradient>
+    </defs>`;
+    const COAL_X = [70, 92, 114, 136, 158, 180];
+    const artGrill = (lit) => `
+        ${lit ? '<ellipse class="poa-glow" cx="125" cy="84" rx="92" ry="26" fill="url(#poa-glow)"/>' : ''}
+        <g class="poa-coals">${COAL_X.map((x, i) => `<ellipse cx="${x - 3}" cy="${86 - (i % 2) * 2}" rx="12" ry="6" fill="${lit ? 'url(#poa-coal)' : '#4A4440'}"/>`).join('')}</g>
+        <path d="M50 92H200L187 122H63Z" fill="#2A2623" stroke="#4A443E" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M74 122 66 142M176 122 184 142" stroke="#4A443E" stroke-width="5" stroke-linecap="round"/>
+        <rect x="44" y="88" width="162" height="6" rx="3" fill="#5B544D"/>`;
+    const artSparks = (n) => Array.from({ length: n }, (_, i) =>
+        `<circle class="poa-spark" style="--i:${i}" cx="${COAL_X[(i * 2 + 1) % COAL_X.length] - 3}" cy="80" r="${i % 2 ? 1.4 : 1.9}" fill="#FFC46B"/>`).join('');
+    const artSmoke = () => [96, 125, 154].map((x, i) =>
+        `<path class="poa-smoke" style="--i:${i}" d="M${x} 58c-6-7 6-13 0-20s6-13 0-20" fill="none" stroke="#E8DED2" stroke-opacity=".38" stroke-width="5" stroke-linecap="round"/>`).join('');
+    const artSkewer = (cls) => `
+        <g class="${cls}">
+            <path d="M28 72H214" stroke="#D2BC93" stroke-width="3" stroke-linecap="round"/>
+            <g class="poa-meat">${[74, 100, 126, 152].map(x => `<rect x="${x}" y="62" width="22" height="20" rx="5" fill="url(#poa-meat)"/>`).join('')}</g>
+            <g class="poa-meat-hi">${[74, 100, 126, 152].map(x => `<rect x="${x + 3}" y="64" width="16" height="4" rx="2" fill="#E08A4F" opacity=".75"/>`).join('')}</g>
+        </g>`;
+    const artLanche = (x, y, s) => `
+        <g transform="translate(${x} ${y}) scale(${s})">
+            <path d="M4 34c0-9 9-14 18-14h52c9 0 18 5 18 14v4H4z" fill="url(#poa-bread)"/>
+            <path d="M8 38h80c-2 6-4 10-10 10H18C12 48 10 44 8 38z" fill="#C9792F"/>
+            <path d="M6 37h84c-4 5-9 3-13 7-3-4-8-1-12-5-4 4-9 2-13 6-3-5-9-2-13-6-4 4-9 2-12-1-5 2-8 0-11-1z" fill="#F4E7B8"/>
+            <path d="M8 20c4-11 14-16 26-16h28c12 0 22 5 26 16z" fill="url(#poa-bread)"/>
+            <path d="M30 8l4 10M56 7l-2 11" stroke="#F8D7A0" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>
+        </g>`;
+    const artBadge = (fill, inner) => `<g class="poa-badge"><circle cx="198" cy="32" r="17" fill="${fill}"/>${inner}</g>`;
+    const CHECK = '<path class="poa-check" d="M189 32l6 6 12-13" fill="none" stroke="#0B2E20" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>';
+
+    function artSvg(key) {
+        let scene = '';
+        switch (key) {
+            case 'acendendo':
+                scene = artGrill(true) + '<path class="poa-flame" d="M125 84c-7-6-6-14 0-22 2 6 8 8 7 15-1 4-4 7-7 7z" fill="#FFB21E"/>' + artSparks(2);
+                break;
+            case 'pago':
+                scene = artGrill(true) + artSparks(6) + artBadge('#34D399', CHECK);
+                break;
+            case 'na-brasa':
+                scene = artGrill(true) + artSmoke() + artSkewer('poa-skewer turning') + artSparks(4);
+                break;
+            case 'pronto':
+                scene = `<rect x="58" y="102" width="128" height="16" rx="6" fill="#8A5A33"/><rect x="62" y="104" width="120" height="3" rx="1.5" fill="#A8754A"/><circle cx="174" cy="110" r="3" fill="#5E3B20"/>
+                    ${artLanche(72, 50, 1)}${artSmoke()}
+                    <g class="poa-shine"><path d="M196 46l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#FFD27A"/><path d="M44 58l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#FFD27A"/></g>`;
+                break;
+            case 'servido':
+                scene = `<ellipse cx="118" cy="110" rx="86" ry="20" fill="#E9E2D8"/><ellipse cx="118" cy="108" rx="66" ry="13" fill="#D9CFC2"/>
+                    ${artLanche(76, 58, .9)}${artBadge('#34D399', CHECK)}`;
+                break;
+            case 'estornado':
+                scene = artGrill(false) + artBadge('#F6C552', '<path d="M206 30a8 8 0 1 1-3-7M204 18v6h-6" fill="none" stroke="#3A2A05" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>');
+                break;
+            case 'expirado':
+                scene = artGrill(false) + artBadge('#8A837B', '<circle cx="198" cy="32" r="9" fill="none" stroke="#1F1D1B" stroke-width="2.8"/><path d="M198 26v6l4 3" fill="none" stroke="#1F1D1B" stroke-width="2.8" stroke-linecap="round"/>');
+                break;
+            default:
+                scene = artGrill(false) + artBadge('#8A837B', '<path d="M192 26l12 12M204 26l-12 12" stroke="#1F1D1B" stroke-width="3.2" stroke-linecap="round"/>');
+        }
+        return `<svg class="poa-svg" viewBox="0 0 240 150" role="img" aria-hidden="true" focusable="false">${ART_DEFS}${scene}</svg>`;
+    }
+
+    /** Monta o espaço fixo (ilustração) e devolve onde escrever o resto. */
+    function trackerParts(root, key) {
+        let art = root.querySelector(':scope > .po-art');
+        let body = root.querySelector(':scope > .po-tracker-body');
+        if (!body) {
+            root.innerHTML = '<div class="po-tracker-head"></div><div class="po-art" aria-hidden="true"></div><div class="po-tracker-body"></div>';
+            art = root.querySelector(':scope > .po-art');
+            body = root.querySelector(':scope > .po-tracker-body');
+        }
+        if (art.dataset.key !== key) {          // status mudou: troca o desenho (e só nesse caso)
+            art.dataset.key = key;
+            art.className = `po-art art-${key}`;
+            art.innerHTML = artSvg(key);
+        }
+        return { head: root.querySelector(':scope > .po-tracker-head'), body };
     }
 
     function renderTrackerContent(data) {
@@ -752,13 +1073,21 @@
 
         const shortId = esc(String(data.orderId || '').slice(-6).toUpperCase());
         const st = data.status;
+        const key = artKey(st);
+        const isActive = Boolean(state.activeOrder && state.activeOrder.orderId === data.orderId);
+        const isPix = st === 'awaiting_payment' && data.pix && data.pix.qrCode;
+        const { head, body } = trackerParts(root, key);
+        root.classList.toggle('is-pix', Boolean(isPix));
 
-        if (st === 'awaiting_payment' && data.pix && data.pix.qrCode) {
-            root.innerHTML = `
-                <div class="po-modal-head">
-                    <h3>Pague com Pix · #${shortId}</h3>
-                    <button type="button" class="po-close" id="po-m-close" aria-label="Fechar">✕</button>
-                </div>
+        head.innerHTML = `
+            <div class="po-modal-head">
+                <h3>${isPix ? `Pague com Pix · #${shortId}` : `Pedido #${shortId}`}</h3>
+                <button type="button" class="po-close" id="po-m-close" aria-label="Fechar">✕</button>
+            </div>`;
+        head.querySelector('#po-m-close').onclick = closeModal;
+
+        if (isPix) {
+            body.innerHTML = `
                 <div class="po-pix-box">
                     <div style="font-size:1.15rem;font-weight:800;color:#34d399;">${fmt(data.total)}</div>
                     <div id="po-pix-timer" style="font-size:0.84rem;color:#fbbf24;margin-top:4px;">Aguardando pagamento...</div>
@@ -767,7 +1096,6 @@
                     <button type="button" class="po-btn-primary" id="po-copy-pix">Copiar código Pix</button>
                 </div>
             `;
-            document.getElementById('po-m-close').onclick = closeModal;
             document.getElementById('po-copy-pix').onclick = async function () {
                 try {
                     await navigator.clipboard.writeText(data.pix.qrCode);
@@ -795,52 +1123,37 @@
             return;
         }
 
-        const isRefunded = st === 'rejected_refunded' || st === 'canceled_refunded';
-        const isExpired = st === 'expired' || st === 'payment_failed';
+        const flowKeys = ['pago', 'na-brasa', 'pronto', 'servido'];
+        const curIdx = flowKeys.indexOf(key);
+        const inFlow = curIdx >= 0 || key === 'acendendo';
+        const [title, sub] = ART_TEXT[key];
+        const subText = key === 'pronto' && data.pagerNumber ? `Retire no balcão · Pager ${data.pagerNumber}` : sub;
+        const stepLabels = ['Pago', 'Na brasa', 'Pronto', 'Entregue'];
 
-        const stepOrder = ['paid_pending_accept', 'accepted', 'ready', 'done'];
-        const curIdx = stepOrder.indexOf(st);
-
-        function stepCls(idx) {
-            if (isRefunded || isExpired) return '';
-            if (curIdx > idx) return 'done';
-            if (curIdx === idx) return 'active';
-            return '';
-        }
-
-        root.innerHTML = `
-            <div class="po-modal-head">
-                <h3>Pedido #${shortId}</h3>
-                <button type="button" class="po-close" id="po-m-close" aria-label="Fechar">✕</button>
+        body.innerHTML = `
+            <div class="po-art-text" aria-live="polite">
+                <strong>${esc(title)}</strong>
+                <span>${esc(subText)}</span>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            ${inFlow ? `
+                <ol class="po-progress" aria-label="Andamento do pedido">
+                    ${stepLabels.map((l, i) => `<li class="${i < curIdx ? 'done' : i === curIdx ? 'active' : ''}"${i === curIdx ? ' aria-current="step"' : ''}><i></i><span>${l}</span></li>`).join('')}
+                </ol>
+            ` : ''}
+            ${key === 'estornado' && data.rejectReason ? `<p class="po-reason">Motivo: ${esc(data.rejectReason)}</p>` : ''}
+            <div class="po-track-meta">
                 <span>${esc(data.clientName || '')}${data.pagerNumber ? ` · <strong>Pager ${esc(data.pagerNumber)}</strong>` : ''}</span>
-                <strong style="color:#34d399;">${fmt(data.total)}</strong>
             </div>
-            ${isRefunded ? `
-                <div class="po-steps">
-                    <div class="po-step refunded">
-                        <strong>Pedido ${st === 'rejected_refunded' ? 'recusado' : 'cancelado'} · Estorno solicitado automaticamente no Mercado Pago.</strong>
-                    </div>
-                </div>
-                ${data.rejectReason ? `<p style="font-size:0.86rem;color:rgba(245,242,237,0.75);">Motivo: ${esc(data.rejectReason)}</p>` : ''}
-            ` : isExpired ? `
-                <div class="po-steps">
-                    <div class="po-step refunded"><strong>Pagamento não concluído ou Pix expirado.</strong></div>
-                </div>
-            ` : `
-                <div class="po-steps">
-                    <div class="po-step ${stepCls(0)}">1. Pagamento aprovado · Aguardando aceite do caixa</div>
-                    <div class="po-step ${stepCls(1)}">2. Pedido aceito · Em preparo na churrasqueira</div>
-                    <div class="po-step ${stepCls(2)}">3. Pronto! Retire no balcão${data.pagerNumber ? ` (Pager ${esc(data.pagerNumber)})` : ''}</div>
-                    <div class="po-step ${stepCls(3)}">4. Entregue · Bom apetite!</div>
-                </div>
-            `}
-            ${['done', 'rejected_refunded', 'canceled_refunded', 'expired', 'payment_failed'].includes(st) ? `
+            ${orderDetailsHtml(data)}
+            ${isTerminal(st) && isActive ? `
                 <button type="button" class="po-btn-secondary" id="po-clear-order">Fazer novo pedido</button>
             ` : ''}
+            ${state.history.length > 1 || !isActive ? `
+                <button type="button" class="po-btn-secondary" id="po-see-history">Ver todos os meus pedidos</button>
+            ` : ''}
         `;
-        document.getElementById('po-m-close').onclick = closeModal;
+        const histBtn = document.getElementById('po-see-history');
+        if (histBtn) histBtn.onclick = openHistoryModal;
         const clearBtn = document.getElementById('po-clear-order');
         if (clearBtn) {
             clearBtn.onclick = () => {
@@ -852,23 +1165,126 @@
         }
     }
 
+    const dateFmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    function fmtDate(iso) {
+        const d = iso ? new Date(iso) : null;
+        return d && !isNaN(d) ? dateFmt.format(d).replace(',', ' ·') : '';
+    }
+
+    /** Data, itens, forma e situação do pagamento (somente o que o próprio pedido devolveu). */
+    function orderDetailsHtml(data) {
+        const items = Array.isArray(data.items) ? data.items : [];
+        const method = paymentMethodLabel(data.paymentMethod);
+        const payStatus = PAYMENT_STATUS_LABELS[data.paymentStatus] || '';
+        return `
+            <div class="po-order-details">
+                ${data.createdAt ? `<div class="po-od-row"><span>Feito em</span><strong>${esc(fmtDate(data.createdAt))}</strong></div>` : ''}
+                ${items.length ? `<ul class="po-od-items">${items.map(it => `
+                    <li><span>${esc(it.qty)}x ${esc(it.name)}${(it.addons || []).map(a => `<small>+ ${esc(a.qty || 1)}x ${esc(a.name)}</small>`).join('')}${it.observation ? `<small>${esc(it.observation)}</small>` : ''}</span>
+                    <span>${fmt((Number(it.price || 0) + (it.addons || []).reduce((t, a) => t + Number(a.price || 0) * Number(a.qty || 1), 0)) * Number(it.qty || 1))}</span></li>`).join('')}
+                </ul>` : ''}
+                <div class="po-od-row"><span>Total</span><strong>${fmt(data.total)}</strong></div>
+                ${method || payStatus ? `<div class="po-od-row"><span>Pagamento</span><strong>${esc([method, payStatus].filter(Boolean).join(' · '))}</strong></div>` : ''}
+                ${data.isViagem ? '<div class="po-od-row"><span>Embalagem</span><strong>Para viagem</strong></div>' : ''}
+            </div>
+        `;
+    }
+
+    // --- Meus pedidos ---
+    function renderMyOrdersButton() {
+        const topo = document.querySelector('header.topo');
+        if (!topo) return;
+        let btn = document.getElementById('po-my-orders');
+        if (!btn) {
+            btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'po-my-orders';
+            btn.className = 'po-my-orders';
+            btn.addEventListener('click', openHistoryModal);
+            topo.appendChild(btn);
+        }
+        const n = state.history.length;
+        btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 3h10a2 2 0 0 1 2 2v15.5l-2.5-1.5-2.5 1.5-2-1.5-2 1.5-2.5-1.5L5 20.5V5a2 2 0 0 1 2-2Zm1.5 5a.75.75 0 0 0 0 1.5h7a.75.75 0 0 0 0-1.5h-7Zm0 3.5a.75.75 0 0 0 0 1.5h7a.75.75 0 0 0 0-1.5h-7Zm0 3.5a.75.75 0 0 0 0 1.5h4a.75.75 0 0 0 0-1.5h-4Z"/></svg><span>Meus pedidos</span>${n ? `<b class="po-my-orders-n">${n}</b>` : ''}`;
+        btn.setAttribute('aria-label', n ? `Meus pedidos (${n})` : 'Meus pedidos');
+    }
+
+    function historyListHtml() {
+        if (!state.history.length) {
+            return `<p class="po-history-empty">Os pedidos feitos neste aparelho aparecem aqui, com o andamento de cada um.</p>`;
+        }
+        return `<ul class="po-history">${state.history.map((h, idx) => {
+            const d = h.last || {};
+            const st = d.status || 'awaiting_payment';
+            const items = (d.items || []).map(it => `${it.qty}x ${it.name}`).join(', ');
+            return `<li><button type="button" class="po-history-item" data-h="${idx}">
+                <span class="po-h-top"><strong>#${esc(h.orderId.slice(-6).toUpperCase())}</strong><span>${esc(fmtDate(d.createdAt || h.savedAt))}</span></span>
+                ${items ? `<span class="po-h-items">${esc(items)}</span>` : ''}
+                <span class="po-h-bottom"><span class="po-h-status st-${esc(isTerminal(st) ? st : 'live')}">${esc(statusLabel(st))}</span><strong>${fmt(d.total)}</strong></span>
+            </button></li>`;
+        }).join('')}</ul>`;
+    }
+
+    function openHistoryModal() {
+        openModal(`
+            <div class="po-modal-head">
+                <h3>Meus pedidos</h3>
+                <button type="button" class="po-close" id="po-m-close" aria-label="Fechar">✕</button>
+            </div>
+            <div id="po-history-root">${historyListHtml()}</div>
+        `);
+        document.getElementById('po-m-close').onclick = closeModal;
+        bindHistory();
+        refreshHistory();
+    }
+
+    function bindHistory() {
+        modalBox.querySelectorAll('.po-history-item').forEach(b => {
+            b.onclick = () => openHistoryOrder(state.history[Number(b.dataset.h)]);
+        });
+    }
+
+    /** Atualiza os pedidos em andamento (os encerrados já estão guardados). */
+    async function refreshHistory() {
+        const pending = state.history.filter(h => !h.last || !isTerminal(h.last.status)).slice(0, 8);
+        if (!pending.length) return;
+        await Promise.all(pending.map(async h => {
+            try {
+                const data = await fetchOrderStatus(h.orderId, h.accessToken);
+                if (data) rememberOrder(h.orderId, h.accessToken, data);
+            } catch (e) {}
+        }));
+        const root = document.getElementById('po-history-root');
+        if (root) { root.innerHTML = historyListHtml(); bindHistory(); }
+        renderMyOrdersButton();
+    }
+
+    function openHistoryOrder(entry) {
+        if (!entry) return;
+        const st = entry.last && entry.last.status;
+        if (!isTerminal(st)) {
+            // em andamento: passa a ser o pedido acompanhado (barra + atualização automática)
+            state.activeOrder = { orderId: entry.orderId, accessToken: entry.accessToken, lastData: entry.last };
+            saveActiveOrder();
+            renderFloatingBar();
+            openTrackerModal();
+            return;
+        }
+        openModal(`<div id="po-tracker-root" data-order-id="${esc(entry.orderId)}"></div>`);
+        renderTrackerContent(Object.assign({ orderId: entry.orderId }, entry.last));
+    }
+
     // --- Boot: aguarda cardápio renderizar e consulta status ao vivo do PDV ---
     async function boot() {
-        try {
-            const res = await fetch(`${API_BASE}/catalog-status`, { cache: 'no-store' });
-            if (res.ok) {
-                const data = await res.json();
-                state.open = Boolean(data.open);
-                state.feira = data.feira || null;
-                state.mpPublicKey = data.mpPublicKey || '';
-                state.pixEnabled = Boolean(data.pixEnabled);
-                state.cardEnabled = Boolean(data.cardEnabled);
-                state.pdvProducts = Array.isArray(data.products) ? data.products : [];
-            }
-        } catch (e) {
-            // Se offline ou sem backend configurado, mantém o cardápio em modo vitrine sem erro
-            state.open = false;
-        }
+        renderMyOrdersButton();
+        const ok = await refreshCatalogStatus();
+        if (!ok) state.open = false; // offline/sem backend: modo vitrine, sem erro
+        document.body.classList.toggle('po-orders-off', !state.open);
+
+        // Página aberta há muito tempo: reconsulta o estado (pausa, feira, estoque)
+        setInterval(() => { if (document.visibilityState !== 'hidden') refreshCatalogStatus(); }, STATUS_REFRESH_MS);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && Date.now() - state.statusCheckedAt > 15000) refreshCatalogStatus();
+        });
 
         const applyWhenReady = () => {
             if (document.body.classList.contains('pronto') || document.querySelector('#conteudo li.item')) {

@@ -8,7 +8,12 @@ Todo o conteúdo fica em um único arquivo: [`dados/cardapio.json`](dados/cardap
 Dá para editar direto pelo site do GitHub (abra o arquivo → ícone de lápis → **Commit changes**).
 Em cerca de 1 minuto a página já mostra a mudança, e o QR Code continua o mesmo.
 
-- **Preço:** altere o número em `"preco"`. Use ponto para centavos (`16.5` = R$ 16,50).
+- **Preço:** o site mostra o preço cadastrado no **PDV** (o mesmo valor que é cobrado). Para mudar o preço do site,
+  altere no PDV. O `"preco"` deste JSON vale para o vídeo da TV e para quando o PDV estiver fora do ar.
+  Cada item tem um `"pdv_id"` que o liga ao produto do PDV — não apague.
+- **Lanches:** a lista "Escolha seu lanche" vem da categoria **Lanches** do PDV (nome, preço e disponibilidade).
+  Lanche novo cadastrado no PDV aparece sozinho. Para trocar a descrição de um lanche, use `lanche.descricoes`
+  com o id do produto no PDV.
 - **Descrição ou nome:** altere `"descricao"` ou `"nome"`.
 - **Foto de um produto:** envie a imagem para a pasta `img/produtos/` e escreva o caminho em `"foto"`,
   por exemplo `"foto": "img/produtos/panceta.webp"`. Toda foto aparece com o aviso “Imagem ilustrativa”.

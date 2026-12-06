@@ -1,6 +1,8 @@
 /* Cardápio digital Edu Espetinhos.
-   Todo o conteúdo vem de dados/cardapio.json (o mesmo arquivo que alimenta o vídeo da TV).
-   Para atualizar preços, descrições, fotos ou produtos, edite só o JSON. */
+   Textos, fotos e a ordem do cardápio vêm de dados/cardapio.json (o mesmo arquivo do vídeo da TV).
+   Preços e lanches: quando o PDV responde, o módulo de pedidos (pedido-online.js) aplica os
+   preços cadastrados no PDV e monta a lista de lanches a partir da categoria "Lanches" do PDV,
+   pela API window.EduCardapio. Sem PDV, vale o que está no JSON. */
 (function () {
   'use strict';
 
@@ -39,9 +41,17 @@
       '</header>' + (extra || '');
   }
 
+  /* identificação do item na tela: data-ref (posição no JSON) e data-pdv-id (produto do PDV) */
+  function refAttrs(it) {
+    return ' data-ref="' + esc(it._ref) + '"' + (it.pdv_id ? ' data-pdv-id="' + esc(it.pdv_id) + '"' : '');
+  }
+  function precoHtml(v) {
+    return '<p class="item-preco" aria-label="' + brl.format(v) + ' reais">' + preco(v) + '</p>';
+  }
+
   function itemLinha(it, cat) {
     var desc = esc(it.descricao) + (it.porcao ? '<span class="porcao">' + esc(it.porcao) + '</span>' : '');
-    return '<li class="item" style="--c1:' + cat.cor[0] + '">' + foto(it, 'item-foto', cat) +
+    return '<li class="item" style="--c1:' + cat.cor[0] + '"' + refAttrs(it) + '>' + foto(it, 'item-foto', cat) +
       '<div class="item-texto"><h3 class="item-nome">' + esc(it.nome) + '</h3>' +
       (it.selo ? '<span class="selo">' + esc(it.selo) + '</span>' : '') +
       '<p class="item-desc">' + desc + '</p></div>' +
@@ -50,7 +60,7 @@
 
   function itemDestaque(it, cat) {
     var desc = esc(it.descricao) + (it.porcao ? '<span class="porcao">' + esc(it.porcao) + '</span>' : '');
-    return '<li class="destaque" style="--c1:' + cat.cor[0] + '">' + foto(it, 'destaque-foto', cat) +
+    return '<li class="destaque" style="--c1:' + cat.cor[0] + '"' + refAttrs(it) + '>' + foto(it, 'destaque-foto', cat) +
       '<div class="destaque-texto"><div class="destaque-topo"><h3 class="item-nome">' + esc(it.nome) + '</h3>' +
       '<p class="item-preco" aria-label="' + brl.format(it.preco) + ' reais">' + preco(it.preco) + '</p></div>' +
       (it.selo ? '<span class="selo">' + esc(it.selo) + '</span>' : '') +
@@ -68,7 +78,7 @@
   }
 
   function secaoLanche(l, i, cor) {
-    var cat = { titulo: 'Lanche', cor: cor };
+    var cat = { titulo: 'Lanches', cor: cor };
     var idx = String(i + 1).padStart(2, '0');
     var etapas = l.etapas.map(function (e, k) {
       return '<li class="etapa" data-k="' + k + '"' + (temStories(l) ? ' data-t="1" tabindex="0" role="button" aria-label="Ver no vídeo: ' + esc(e.titulo) + '"' : '') + '>' +
@@ -79,18 +89,117 @@
         (e.extra ? '<p class="etapa-extra"><strong>+1 espeto extra</strong>' + esc(e.extra) + '</p>' : '') +
         '</div></li>';
     }).join('');
-    var opcoes = l.opcoes.map(function (o) {
-      return '<li class="opcao" style="--oc:' + o.cor + '"><span class="opcao-rotulo">Lanche com espeto</span>' +
-        '<span class="opcao-nome">' + esc(o.nome === 'Picanha' ? 'de Picanha' : o.nome) + '</span>' +
-        '<span class="opcao-preco" aria-label="' + brl.format(o.preco) + ' reais">' + preco(o.preco) + '</span></li>';
-    }).join('');
+    var ingredientes = (l.ingredientes || []).map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('');
+    var extra = l.etapas[0] && l.etapas[0].extra;
     return '<section class="categoria lanche" id="lanche" aria-labelledby="t-lanche">' +
-      cabecalho(cat, idx).replace('<h2 class="etiqueta"', '<h2 id="t-lanche" class="etiqueta"') +
+      cabecalho(cat, idx, '<p class="cat-chamada">' + esc(l.chamada || 'Escolha seu lanche') + '</p>').replace('<h2 class="etiqueta"', '<h2 id="t-lanche" class="etiqueta"') +
+      '<div class="lanches-vitrine">' +
+      (l.foto_lanche ? '<figure class="lanches-hero"><img src="' + esc(l.foto_lanche_grande || l.foto_lanche) + '" alt="' + esc(l.titulo) + '" loading="lazy" decoding="async" width="1080" height="996">' +
+        '<figcaption>Imagem ilustrativa</figcaption></figure>' : '') +
+      '<div class="lanches-intro"><h3 class="lanches-titulo">' + esc(l.titulo) + '</h3>' +
+      (ingredientes ? '<ul class="ingredientes" aria-label="Ingredientes">' + ingredientes + '</ul>' : '') +
+      (extra ? '<p class="lanches-extra"><strong>+1 espeto extra</strong>' + esc(extra) + '</p>' : '') +
+      '</div></div>' +
+      '<ul class="lanches" id="lanches-lista">' + lanchesDoJson(l) + '</ul>' +
+      '<div class="lanche-como">' +
       '<h3 class="pergunta">' + esc(l.pergunta) + '</h3>' +
       '<div class="lanche-corpo">' + (temStories(l) ? storiesLanche(l) : l.video ? videoLanche(l) : '<figure class="lanche-foto"><img src="' + esc(l.foto) + '" alt="Lanche artesanal de churrasco aberto" loading="lazy" decoding="async" width="900" height="1125"></figure>') +
-      '<ol class="etapas">' + etapas + '</ol></div>' +
-      '<h3 class="opcoes-titulo">Escolha o seu</h3><ul class="opcoes">' + opcoes + '</ul>' +
+      '<ol class="etapas">' + etapas + '</ol></div></div>' +
       '</section>';
+  }
+
+  /* ------------------------------------------------------------------ lista "Escolha seu lanche"
+     Com o PDV respondendo, cada lanche cadastrado na categoria "Lanches" do PDV vira uma linha
+     (nome, preço e disponibilidade do PDV). Lanche novo no PDV aparece sozinho, sem mexer no código.
+     A miniatura é a foto do lanche com a foto do espeto correspondente; a descrição sai do recheio.
+     Ajustes opcionais por produto em "lanche.descricoes" do JSON (chave = id do produto no PDV). */
+  var DADOS = null;
+
+  function chaveEspetos() {
+    var mapa = {};
+    DADOS.categorias.forEach(function (c) {
+      c.itens.forEach(function (it) {
+        [it.nome].concat(it.apelidos || []).forEach(function (n) { mapa[normal(n)] = it; });
+      });
+    });
+    return mapa;
+  }
+  function normal(s) {
+    return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  var MINUSCULAS = { de: 1, da: 1, do: 1, com: 1, e: 1 };
+  function nomeBonito(s) {
+    return String(s || '').trim().replace(/\s+/g, ' ').split(' ').map(function (w, i) {
+      var lw = w.toLowerCase();
+      return i > 0 && MINUSCULAS[lw] ? lw : lw.charAt(0).toUpperCase() + lw.slice(1);
+    }).join(' ');
+  }
+  function ehLanche(nome) { return /^lanche\b/.test(normal(nome)); }
+  function espetoDoLanche(nome, mapa) {
+    var k = normal(nome).replace(/^lanche (de |com )?/, '');
+    if (mapa[k]) return mapa[k];
+    var chaves = Object.keys(mapa).sort(function (a, b) { return b.length - a.length; });
+    for (var i = 0; i < chaves.length; i++) if (k.indexOf(chaves[i] + ' ') === 0) return mapa[chaves[i]];
+    return null;
+  }
+
+  function linhaLanche(x) {
+    var l = DADOS.lanche;
+    var thumb = l.foto_lanche || l.foto;
+    return '<li class="lanche-item' + (x.disponivel === false ? ' esgotado' : '') + '"' + (x.id ? ' data-pdv-id="' + esc(x.id) + '"' : '') + ' style="--oc:' + esc(x.cor || '#FF5A1F') + '">' +
+      '<figure class="li-foto"><img src="' + esc(thumb) + '" alt="" loading="lazy" decoding="async" width="720" height="664">' +
+      (x.espetoFoto ? '<span class="li-espeto"><img src="' + esc(x.espetoFoto) + '" alt="" loading="lazy" decoding="async" width="350" height="219"></span>' : '') +
+      '</figure>' +
+      '<div class="li-texto"><h4 class="item-nome">' + esc(x.nome) + '</h4>' +
+      (x.descricao ? '<p class="item-desc">' + esc(x.descricao) + '</p>' : '') +
+      '<div class="li-rodape">' + precoHtml(x.preco) + (x.disponivel === false ? '<span class="li-esgotado">Esgotado</span>' : '') + '</div>' +
+      '</div></li>';
+  }
+
+  // sem PDV: as faixas do JSON (Tradicional / Especial / Picanha), só para consulta
+  function lanchesDoJson(l) {
+    return (l.opcoes || []).map(function (o) {
+      return linhaLanche({ nome: o.rotulo || ('Lanche com espeto ' + o.nome), preco: o.preco, cor: o.cor,
+        descricao: 'Com qualquer espeto ' + (o.nome === 'Picanha' ? 'de picanha' : o.nome.toLowerCase()) });
+    }).join('');
+  }
+
+  function mostrarLanches(produtos) {
+    var ul = document.getElementById('lanches-lista');
+    if (!ul || !DADOS || !DADOS.lanche || !Array.isArray(produtos) || !produtos.length) return false;
+    var l = DADOS.lanche, mapa = chaveEspetos(), desc = l.descricoes || {};
+    var linhas = produtos.filter(function (p) { return Number(p.price) > 0; }).map(function (p) {
+      var esp = espetoDoLanche(p.name, mapa);
+      var lanche = ehLanche(p.name);
+      return {
+        id: String(p.id), nome: nomeBonito(p.name), preco: Number(p.price), disponivel: p.available !== false,
+        lanche: lanche, espetoFoto: esp && esp.foto,
+        cor: esp ? (DADOS.categorias.filter(function (c) { return c.itens.indexOf(esp) >= 0; })[0] || { cor: ['#FF5A1F'] }).cor[0] : '#FF5A1F',
+        // o que vai dentro: a descrição do espeto (os ingredientes do pão estão na vitrine acima)
+        descricao: desc[String(p.id)] || (lanche && esp ? esp.descricao : '')
+      };
+    });
+    linhas.sort(function (a, b) {
+      return (b.lanche - a.lanche) || (a.preco - b.preco) || a.nome.localeCompare(b.nome, 'pt-BR');
+    });
+    ul.innerHTML = linhas.map(linhaLanche).join('');
+    ul.classList.add('do-pdv');
+    return true;
+  }
+
+  /* preços do PDV: quem cobra é o PDV, então o cardápio mostra o mesmo valor.
+     precoDe(item) devolve o preço do PDV para aquele item do JSON (ou null para manter o do JSON). */
+  function aplicarPrecos(precoDe) {
+    if (!DADOS) return;
+    DADOS.categorias.forEach(function (c) {
+      c.itens.forEach(function (it) {
+        var v = Number(precoDe(it));
+        if (!isFinite(v) || v <= 0 || v === it.preco) return;
+        it.preco = v;                                   // o card ampliado lê daqui
+        var li = document.querySelector('[data-ref="' + it._ref + '"] .item-preco');
+        if (li) li.outerHTML = precoHtml(v);
+      });
+    });
   }
 
   /* vídeo do preparo: roda em loop, sem som, só enquanto está na tela; mostra a etapa atual */
@@ -264,7 +373,7 @@
     var html = d.categorias.map(function (c) {
       return '<li><a href="#' + esc(c.id) + '" style="--c1:' + c.cor[0] + ';--c2:' + c.cor[1] + '">' + esc(c.titulo) + '</a></li>';
     }).join('');
-    html += '<li><a href="#lanche" style="--c1:#E8572A;--c2:#94220F">Lanche</a></li>';
+    html += '<li><a href="#lanche" style="--c1:#E8572A;--c2:#94220F">Lanches</a></li>';
     document.getElementById('abas').innerHTML = html;
   }
 
@@ -409,6 +518,8 @@
   }
 
   function montar(d) {
+    DADOS = d;
+    d.categorias.forEach(function (c, ci) { c.itens.forEach(function (it, ii) { it._ref = ci + '-' + ii; }); });
     var main = document.getElementById('conteudo');
     var html = d.categorias.map(secaoCategoria).join('');
     if (d.lanche) html += secaoLanche(d.lanche, d.categorias.length, ['#E8572A', '#94220F']);
@@ -416,7 +527,10 @@
     abas(d); rodape(d); ativarAbas(); cardProduto();
     if (d.lanche && temStories(d.lanche)) ativarStories(d.lanche);
     else if (d.lanche && d.lanche.video) ativarVideo(d.lanche);
+    // ponte para o módulo de pedidos (preços e lanches vindos do PDV)
+    window.EduCardapio = { dados: d, aplicarPrecos: aplicarPrecos, mostrarLanches: mostrarLanches, ehLanche: ehLanche };
     document.body.classList.add('pronto');
+    document.dispatchEvent(new CustomEvent('cardapio:pronto'));
   }
 
   // abertura: um toque pula direto para o cardápio

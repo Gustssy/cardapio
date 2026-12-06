@@ -1,5 +1,5 @@
 {
-  "_como_editar": "Este arquivo é a fonte única do cardápio (site e vídeo da TV). Preço: altere o número em \"preco\" (ponto para centavos: 16.5 = R$ 16,50). Foto: envie a imagem para img/produtos e escreva o caminho em \"foto\", ex.: \"img/produtos/panceta.webp\". Toda foto aparece com o aviso \"Imagem ilustrativa\".",
+  "_como_editar": "Este arquivo é a fonte do cardápio (site e vídeo da TV). PREÇO NO SITE: vem do PDV (o mesmo valor que é cobrado); o \"preco\" daqui vale para o vídeo da TV e para quando o PDV não responder. \"pdv_id\" liga o item ao produto do PDV (não apague). \"apelidos\": outros nomes do mesmo espeto no PDV. Foto: envie a imagem para img/produtos e escreva o caminho em \"foto\". LANCHES: a lista do site vem da categoria \"Lanches\" do PDV; lanche novo cadastrado lá aparece sozinho. Para trocar a descrição de um lanche, use \"lanche.descricoes\" com o id do produto no PDV. Toda foto aparece com o aviso \"Imagem ilustrativa\".",
   "marca": {
     "nome": "Edu Espetinhos",
     "whatsapp": "(11) 98209-1301",
@@ -19,6 +19,7 @@
       "itens": [
         {
           "nome": "Carne",
+          "pdv_id": "mpymrsr0hd2zayic2rh",
           "descricao": "Espeto de fraldinha",
           "porcao": "Un. 100g",
           "preco": 16,
@@ -27,6 +28,7 @@
         },
         {
           "nome": "Frango",
+          "pdv_id": "mpyjcnamrv8lfldzid",
           "descricao": "Espeto de peito de frango",
           "porcao": "Un. 100g",
           "preco": 16,
@@ -35,6 +37,7 @@
         },
         {
           "nome": "Linguiça",
+          "pdv_id": "mpzotxuyr7ck5p0ioib",
           "descricao": "Espeto de toscana tradicional",
           "porcao": "Un. 100g",
           "preco": 16,
@@ -43,6 +46,7 @@
         },
         {
           "nome": "Coração",
+          "pdv_id": "mpzov60y53dk99wsnr",
           "descricao": "Espeto de coração de galinha",
           "porcao": "Un. 100g",
           "preco": 16,
@@ -51,6 +55,7 @@
         },
         {
           "nome": "Kafta",
+          "pdv_id": "mpzv9tcrlzw5gb29gj",
           "descricao": "Espeto tradicional de kafta",
           "porcao": "Un. 100g",
           "preco": 16,
@@ -59,6 +64,10 @@
         },
         {
           "nome": "Pão de alho",
+          "pdv_id": "mpzv7dhwhrz4arajkhn",
+          "apelidos": [
+            "Pão d. Alho"
+          ],
           "descricao": "Espeto de baguete recheada",
           "porcao": "Un. 100g",
           "preco": 10,
@@ -67,6 +76,7 @@
         },
         {
           "nome": "Queijo coalho",
+          "pdv_id": "mpzv6d4qzc1jn5vipu",
           "descricao": "Queijo coalho tradicional",
           "porcao": "Un. 100g",
           "preco": 16,
@@ -86,6 +96,7 @@
       "itens": [
         {
           "nome": "Misto",
+          "pdv_id": "mpzv8s8r8b4fyifxoy4",
           "descricao": "Espeto de carne bovina, carne suína e linguiça calabresa",
           "porcao": "Un. 100g",
           "preco": 18,
@@ -94,6 +105,11 @@
         },
         {
           "nome": "Medalhão bovino",
+          "pdv_id": "mpzv299y8sjruffrgkb",
+          "apelidos": [
+            "Med. Carne",
+            "Medalhão Carne"
+          ],
           "descricao": "Fraldinha envolvida no bacon",
           "porcao": "Un. 100g",
           "preco": 18,
@@ -102,6 +118,11 @@
         },
         {
           "nome": "Medalhão de frango",
+          "pdv_id": "mpzv5szodhwbrax6tzu",
+          "apelidos": [
+            "Med. Frango",
+            "Medalhão Frango"
+          ],
           "descricao": "Peito de frango envolvido no bacon",
           "porcao": "Un. 100g",
           "preco": 18,
@@ -110,6 +131,7 @@
         },
         {
           "nome": "Costela",
+          "pdv_id": "mpzvabtr004lcnfbq55o8",
           "descricao": "Costela desossada cortada em cubos",
           "porcao": "Un. 100g",
           "preco": 18,
@@ -118,6 +140,7 @@
         },
         {
           "nome": "Mussarela defumada",
+          "pdv_id": "mpzv97qikf0ppu5xqai",
           "descricao": "Mussarela defumada em bolinhas",
           "porcao": "Un. 100g",
           "preco": 18,
@@ -126,6 +149,7 @@
         },
         {
           "nome": "Panceta",
+          "pdv_id": "mpzvizg7sgnqz517e1n",
           "descricao": "Cortada em cubos com tempero à moda da casa",
           "porcao": "Un. 100g",
           "preco": 18,
@@ -146,6 +170,7 @@
       "itens": [
         {
           "nome": "Picanha",
+          "pdv_id": "mpzviay01y6dxmlqd0s",
           "descricao": "Espeto de picanha",
           "porcao": "Un. 100g",
           "preco": 24,
@@ -154,6 +179,11 @@
         },
         {
           "nome": "Medalhão de abobrinha",
+          "pdv_id": "mpzvv4z69f6lzmd26lh",
+          "apelidos": [
+            "Med. Abobrinha",
+            "Medalhão abobrinha"
+          ],
           "descricao": "Massa de mandioca com queijo envolvido com abobrinha",
           "porcao": null,
           "preco": 16,
@@ -166,6 +196,19 @@
   ],
   "lanche": {
     "titulo": "Lanche artesanal de churrasco",
+    "chamada": "Escolha seu lanche",
+    "ingredientes": [
+      "Pão francês",
+      "Espeto fatiado na hora",
+      "Vinagrete artesanal",
+      "Mussarela maçaricada",
+      "Maionese de churrasco"
+    ],
+    "foto_lanche": "img/produtos/lanche-artesanal.webp",
+    "foto_lanche_grande": "img/produtos/grande/lanche-artesanal.webp",
+    "descricoes": {
+      "mpzvxqbb21gjjddlaf3": "Pão de alho na brasa com espeto de kafta."
+    },
     "pergunta": "Como funciona nosso lanche artesanal de churrasco?",
     "explicacao": [
       "Escolha qualquer um dos nossos espetos e transformamos ele em um delicioso lanche artesanal! Você também pode adicionar até 1 espeto extra, mediante cobrança do valor correspondente ao espeto escolhido.",
