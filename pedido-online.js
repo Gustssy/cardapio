@@ -224,6 +224,13 @@
 
         floatingWrap = document.createElement('div');
         floatingWrap.className = 'po-floating-wrap';
+        // Esconde a barra na tela de capa (topo da página); aparece ao rolar até os produtos
+        const syncCoverVisibility = () => {
+            floatingWrap.classList.toggle('na-capa', window.scrollY < window.innerHeight * 0.6);
+        };
+        window.addEventListener('scroll', syncCoverVisibility, { passive: true });
+        window.addEventListener('resize', syncCoverVisibility);
+        syncCoverVisibility();
         document.body.appendChild(floatingWrap);
 
         modalBackdrop = document.createElement('div');

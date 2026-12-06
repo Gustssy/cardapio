@@ -81,6 +81,13 @@
     flex-direction: column;
     gap: 8px;
     pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.po-floating-wrap.na-capa {
+    opacity: 0;
+    transform: translate(-50%, 20px);
+    visibility: hidden;
 }
 
 .po-floating-btn {
