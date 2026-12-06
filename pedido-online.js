@@ -88,6 +88,7 @@
         mpPublicKey: '',
         pixEnabled: false,
         cardEnabled: false,
+        pricing: null,        // regra de preço por forma de pagamento (vem do servidor)
         pdvProducts: [],
         cart: [],
         activeOrder: null, // { orderId, accessToken, lastData }
@@ -206,15 +207,63 @@
         );
     }
 
+    /**
+     * Preços atuais de um produto: price = cartão (referência), pix = com desconto.
+     * Os valores vêm prontos do servidor (mesma regra da cobrança); a sacola sempre usa os do
+     * catálogo ao vivo, e o que foi salvo no item só vale se o produto não estiver no catálogo.
+     */
+    function livePrices(productId, fallback) {
+        const p = state.pdvProducts.find(x => String(x.id) === String(productId));
+        const card = Number(p ? p.price : (fallback && fallback.price) || 0);
+        const pixRaw = p ? p.pixPrice : (fallback && fallback.pixPrice);
+        const pix = Number(pixRaw != null ? pixRaw : card);
+        return { card, pix: pix > 0 && pix < card ? pix : card };
+    }
+
+    const cents = v => Math.round(Number(v) * 100) / 100;
+
+    function cartLineUnit(item) {
+        const u = livePrices(item.productId, item);
+        let card = u.card;
+        let pix = u.pix;
+        for (const a of item.addons || []) {
+            const ap = livePrices(a.productId, a);
+            card += ap.card * Number(a.qty || 1);
+            pix += ap.pix * Number(a.qty || 1);
+        }
+        return { card: cents(card), pix: cents(pix) };
+    }
+
+    /** total = no cartão; pixTotal = no Pix; pixSaving = economia pagando no Pix. */
     function getCartTotals() {
         let qty = 0;
         let total = 0;
+        let pixTotal = 0;
         for (const item of state.cart) {
-            const addonsUnit = (item.addons || []).reduce((s, a) => s + Number(a.price || 0) * Number(a.qty || 1), 0);
-            qty += Number(item.qty || 1);
-            total += (Number(item.price || 0) + addonsUnit) * Number(item.qty || 1);
+            const u = cartLineUnit(item);
+            const q = Number(item.qty || 1);
+            qty += q;
+            total += u.card * q;
+            pixTotal += u.pix * q;
         }
-        return { qty, total: Math.round(total * 100) / 100 };
+        total = cents(total);
+        pixTotal = cents(pixTotal);
+        const pixSaving = cents(Math.max(0, total - pixTotal));
+        const pixSavingPct = total > 0 && pixSaving > 0 ? Math.round((pixSaving / total) * 1000) / 10 : 0;
+        return { qty, total, pixTotal, pixSaving, pixSavingPct };
+    }
+
+    function fmtPct(v) {
+        return `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+    }
+
+    /** "ou R$ X no Pix (−Y%)" — só aparece quando o Pix é realmente mais barato. */
+    function pixTagHtml(card, pix, qty = 1) {
+        const c = cents(card * qty);
+        const p = cents(pix * qty);
+        if (!(p > 0 && p < c)) return '';
+        const pct = Math.round(((c - p) / c) * 1000) / 10;
+        return `<p class="po-pix-tag"><strong>${fmt(p)} no Pix</strong> <span>economize ${fmt(c - p)} (−${fmtPct(pct)})</span></p>`;
     }
 
     // --- UI Containers ---
@@ -261,7 +310,7 @@
 
     function renderFloatingBar() {
         ensureUiShell();
-        const { qty, total } = getCartTotals();
+        const { qty, total, pixTotal, pixSaving } = getCartTotals();
         const parts = [];
 
         if (state.activeOrder && state.activeOrder.orderId) {
@@ -278,7 +327,7 @@
             parts.push(`
                 <button type="button" class="po-floating-btn cart" id="po-open-cart">
                     <span>Ver sacola <span class="po-pill-count">${qty} ${qty === 1 ? 'item' : 'itens'}</span></span>
-                    <span>${fmt(total)}</span>
+                    <span class="po-floating-total">${fmt(total)}${pixSaving > 0 ? `<small>${fmt(pixTotal)} no Pix</small>` : ''}</span>
                 </button>
             `);
         }
@@ -313,6 +362,7 @@
             state.mpPublicKey = data.mpPublicKey || '';
             state.pixEnabled = Boolean(data.pixEnabled);
             state.cardEnabled = Boolean(data.cardEnabled);
+            state.pricing = data.pricing || null;
             state.pdvProducts = Array.isArray(data.products) ? data.products : [];
             state.statusCheckedAt = Date.now();
             state.catalogFailed = false;
@@ -338,15 +388,22 @@
         const topo = document.querySelector('header.topo');
         if (!topo) return;
         let banner = document.getElementById('po-status-banner');
-        if (!banner && state.open) return;
+        const pixBanner = state.open && state.pricing && state.pricing.enabled && Number(state.pricing.theoreticalPixDiscountPct) > 0;
+        if (!banner && state.open && !pixBanner) return;
         if (!banner) {
             banner = document.createElement('div');
             banner.id = 'po-status-banner';
             topo.insertAdjacentElement('afterend', banner);
         }
         if (state.open) {
-            // recebendo pedidos: nenhum aviso (sem "Feira aberta"), e sem deixar espaço vazio
-            banner.remove();
+            // recebendo pedidos: só o aviso da vantagem do Pix (se houver), sem "Feira aberta"
+            const pct = state.pricing && state.pricing.enabled ? Number(state.pricing.theoreticalPixDiscountPct || 0) : 0;
+            if (pct > 0) {
+                banner.className = 'po-banner is-pix';
+                banner.innerHTML = `<span>💚 Pague no <strong>Pix</strong> e economize cerca de ${fmtPct(Math.floor(pct * 10) / 10)} · os preços exibidos são no cartão</span>`;
+            } else {
+                banner.remove();
+            }
             return;
         }
         if (state.feiraOpen) {
@@ -424,7 +481,8 @@
                     <h3>${esc(product.name)}</h3>
                     <button type="button" class="po-close" id="po-m-close" aria-label="Fechar">✕</button>
                 </div>
-                <p style="margin:0 0 12px;color:#F6C552;font-weight:800;font-size:1.1rem;">${fmt(product.price)}</p>
+                <p style="margin:0 0 4px;color:#F6C552;font-weight:800;font-size:1.1rem;">${fmt(product.price)} <small class="po-card-note">no cartão</small></p>
+                <div id="po-item-pix">${pixTagHtml(product.price, product.pixPrice ?? product.price, qty)}</div>
                 ${isMeat ? `
                     <div class="po-field">
                         <label>Ponto da carne (opcional)</label>
@@ -465,6 +523,7 @@
             function updateQty() {
                 document.getElementById('po-qty-val').textContent = String(qty);
                 document.getElementById('po-confirm-item').textContent = `Adicionar à sacola · ${fmt(product.price * qty)}`;
+                document.getElementById('po-item-pix').innerHTML = pixTagHtml(product.price, product.pixPrice ?? product.price, qty);
             }
 
             document.getElementById('po-confirm-item').onclick = () => {
@@ -473,6 +532,7 @@
                     productId: product.id,
                     name: product.name,
                     price: product.price,
+                    pixPrice: product.pixPrice ?? product.price,
                     qty,
                     variations: [...selectedVars],
                     addons: [],
@@ -501,19 +561,25 @@
             const extra = espetosDisponiveis.find(p => String(p.id) === String(extraEspetoId));
             return Number(selectedLanche.price || 0) + (extra ? Number(extra.price || 0) : 0);
         }
+        function calcPixUnit() {
+            const extra = espetosDisponiveis.find(p => String(p.id) === String(extraEspetoId));
+            const pixOf = p => Number(p.pixPrice ?? p.price ?? 0);
+            return pixOf(selectedLanche) + (extra ? pixOf(extra) : 0);
+        }
 
         openModal(`
             <div class="po-modal-head">
                 <h3>${esc(displayName(selectedLanche.name))}</h3>
                 <button type="button" class="po-close" id="po-m-close" aria-label="Fechar">✕</button>
             </div>
-            <p style="margin:0 0 4px;color:#F6C552;font-weight:800;font-size:1.1rem;">${fmt(selectedLanche.price)}</p>
+            <p style="margin:0 0 4px;color:#F6C552;font-weight:800;font-size:1.1rem;">${fmt(selectedLanche.price)} <small class="po-card-note">no cartão</small></p>
+            <div id="po-lanche-pix">${pixTagHtml(calcUnit(), calcPixUnit(), qty)}</div>
             <p style="margin:0 0 14px;font-size:0.86rem;color:rgba(245,242,237,0.72);">Pão francês, vinagrete artesanal, mussarela maçaricada e maionese de churrasco. Personalize se quiser:</p>
             <div class="po-field">
                 <label>Espeto extra no lanche (opcional — até 1)</label>
                 <select id="po-lanche-extra" class="po-select">
                     <option value="">Sem espeto extra</option>
-                    ${espetosDisponiveis.map(p => `<option value="${esc(p.id)}">+ ${esc(p.name.trim())} (+ ${fmt(p.price)})</option>`).join('')}
+                    ${espetosDisponiveis.map(p => `<option value="${esc(p.id)}">+ ${esc(p.name.trim())} (+ ${fmt(p.price)}${p.pixPrice != null && p.pixPrice < p.price ? ` · Pix ${fmt(p.pixPrice)}` : ''})</option>`).join('')}
                 </select>
             </div>
             <div class="po-field">
@@ -544,6 +610,8 @@
             const btn = document.getElementById('po-confirm-lanche');
             btn.disabled = !(selectedLanche && selectedLanche.available);
             btn.textContent = `Adicionar à sacola · ${fmt(calcUnit() * qty)}`;
+            const pixEl = document.getElementById('po-lanche-pix');
+            if (pixEl) pixEl.innerHTML = pixTagHtml(calcUnit(), calcPixUnit(), qty);
         }
 
         document.getElementById('po-m-close').onclick = closeModal;
@@ -573,9 +641,10 @@
                 productId: selectedLanche.id,
                 name: displayName(selectedLanche.name),
                 price: selectedLanche.price,
+                pixPrice: selectedLanche.pixPrice ?? selectedLanche.price,
                 qty,
                 variations: [...selectedVars],
-                addons: extra ? [{ productId: extra.id, name: extra.name.trim(), price: extra.price, qty: 1 }] : [],
+                addons: extra ? [{ productId: extra.id, name: extra.name.trim(), price: extra.price, pixPrice: extra.pixPrice ?? extra.price, qty: 1 }] : [],
                 observation: obs
             });
             saveCart();
@@ -586,7 +655,7 @@
 
     // --- Modal da Sacola + Checkout ---
     function openCartModal() {
-        const { total } = getCartTotals();
+        const { total, pixTotal, pixSaving, pixSavingPct } = getCartTotals();
         if (state.cart.length === 0) {
             closeModal();
             renderFloatingBar();
@@ -602,8 +671,7 @@
             </div>
             <div class="po-cart-list">
                 ${state.cart.map((it, idx) => {
-                    const addonsSum = (it.addons || []).reduce((s, a) => s + a.price * a.qty, 0);
-                    const sub = (it.price + addonsSum) * it.qty;
+                    const sub = cartLineUnit(it).card * it.qty;
                     return `
                         <div class="po-cart-item">
                             <div>
@@ -625,7 +693,7 @@
                 <div class="po-field">
                     <label>Adicionar bebida gelada</label>
                     <div class="po-chips">
-                        ${bebidasDisponiveis.map(b => `<button type="button" class="po-chip" data-add-drink="${esc(b.id)}">+ ${esc(b.name.trim())} (${fmt(b.price)})</button>`).join('')}
+                        ${bebidasDisponiveis.map(b => `<button type="button" class="po-chip" data-add-drink="${esc(b.id)}">+ ${esc(b.name.trim())} (${fmt(b.price)}${b.pixPrice != null && b.pixPrice < b.price ? ` · Pix ${fmt(b.pixPrice)}` : ''})</button>`).join('')}
                     </div>
                 </div>
             ` : ''}
@@ -649,10 +717,19 @@
 
             <div id="po-checkout-error" class="po-error" style="display:none;"></div>
 
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:1.05rem;">
-                <span>Total do pedido</span>
-                <strong style="color:#34d399;font-size:1.25rem;">${fmt(total)}</strong>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:1.05rem;">
+                <span>Total no cartão</span>
+                <strong style="font-size:1.1rem;">${fmt(total)}</strong>
             </div>
+            ${pixSaving > 0 ? `
+                <div class="po-pix-highlight">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <span>Total no <strong>Pix</strong></span>
+                        <strong style="color:#34d399;font-size:1.25rem;">${fmt(pixTotal)}</strong>
+                    </div>
+                    <small>Pagando no Pix você economiza ${fmt(pixSaving)} (−${fmtPct(pixSavingPct)})</small>
+                </div>
+            ` : ''}
 
             <button type="button" class="po-btn-primary" id="po-go-payment">Escolher Pagamento</button>
         `);
@@ -673,7 +750,7 @@
                 if (!drink) return;
                 const existing = state.cart.find(it => String(it.productId) === String(drink.id) && (!it.addons || it.addons.length === 0));
                 if (existing) existing.qty += 1;
-                else state.cart.push({ productId: drink.id, name: drink.name.trim(), price: drink.price, qty: 1, variations: [], addons: [], observation: '' });
+                else state.cart.push({ productId: drink.id, name: drink.name.trim(), price: drink.price, pixPrice: drink.pixPrice ?? drink.price, qty: 1, variations: [], addons: [], observation: '' });
                 saveCart();
                 renderFloatingBar();
                 openCartModal();
@@ -734,17 +811,17 @@
     }
 
     function openPaymentModal(customer) {
-        const { total } = getCartTotals();
+        const { total, pixTotal, pixSaving, pixSavingPct } = getCartTotals();
         let method = 'pix';
 
         openModal(`
             <div class="po-modal-head">
-                <h3>Pagamento · ${fmt(total)}</h3>
+                <h3 id="po-pay-title">Pagamento · ${fmt(pixTotal)}</h3>
                 <button type="button" class="po-close" id="po-m-close" aria-label="Fechar">✕</button>
             </div>
             <div class="po-pay-tabs">
-                <button type="button" class="po-pay-tab active" id="po-tab-pix">Pix (Na hora)</button>
-                <button type="button" class="po-pay-tab" id="po-tab-card" ${state.cardEnabled ? '' : 'disabled'}>Cartão (Crédito/Débito)</button>
+                <button type="button" class="po-pay-tab active" id="po-tab-pix">Pix · ${fmt(pixTotal)}${pixSaving > 0 ? ` <span class="po-tab-badge">−${fmtPct(pixSavingPct)}</span>` : ''}</button>
+                <button type="button" class="po-pay-tab" id="po-tab-card" ${state.cardEnabled ? '' : 'disabled'}>Cartão · ${fmt(total)}</button>
             </div>
             <div id="po-pay-error" class="po-error" style="display:none;"></div>
             <div id="po-pay-area"></div>
@@ -772,6 +849,7 @@
                     res = await fetch(`${API_BASE}/create-order`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
+                        // expectedTotal: o servidor recusa (sem cobrar) se o preço mudou desde a exibição
                         body: JSON.stringify({ ...customer, ...extra, items: state.cart, checkoutId })
                     });
                     data = await res.json().catch(() => ({}));
@@ -788,6 +866,17 @@
                     document.body.classList.add('po-orders-off');
                     renderBanner();
                 }
+                if (data.code === 'PRICE_CHANGED') {
+                    // preço atualizado: recarrega o catálogo e reabre o pagamento com os valores novos
+                    await refreshCatalogStatus();
+                    renderFloatingBar();
+                    openPaymentModal(customer);
+                    const e2 = document.getElementById('po-pay-error');
+                    if (e2) { e2.textContent = data.error; e2.style.display = 'block'; }
+                    const err = new Error(data.error);
+                    err.handled = true;
+                    throw err;
+                }
                 if (!data.retryable) checkoutId = newCheckoutId();
                 throw new Error(data.error || 'Não foi possível concluir o pedido.');
             }
@@ -800,23 +889,32 @@
         function renderPixTab() {
             unmountCardBrick();
             clearErr();
+            document.getElementById('po-pay-title').textContent = `Pagamento · ${fmt(pixTotal)}`;
             payArea.innerHTML = `
+                ${pixSaving > 0 ? `
+                    <div class="po-pix-highlight">
+                        <div style="display:flex;justify-content:space-between;"><span>No cartão</span><s>${fmt(total)}</s></div>
+                        <div style="display:flex;justify-content:space-between;"><span>Desconto Pix (−${fmtPct(pixSavingPct)})</span><span>−${fmt(pixSaving)}</span></div>
+                        <div style="display:flex;justify-content:space-between;font-size:1.1rem;"><strong>Você paga no Pix</strong><strong style="color:#34d399;">${fmt(pixTotal)}</strong></div>
+                    </div>
+                ` : ''}
                 <p style="font-size:0.9rem;color:rgba(245,242,237,0.8);margin-top:0;">
                     Gere o código Pix e pague pelo app do seu banco. A confirmação é automática em segundos.
                 </p>
-                <button type="button" class="po-btn-primary" id="po-gen-pix">Gerar QR Code Pix · ${fmt(total)}</button>
+                <button type="button" class="po-btn-primary" id="po-gen-pix">Gerar QR Code Pix · ${fmt(pixTotal)}</button>
             `;
             document.getElementById('po-gen-pix').onclick = async function () {
                 this.disabled = true;
                 this.textContent = 'Gerando Pix...';
                 clearErr();
                 try {
-                    const data = await submitOrder({ paymentMethod: 'pix' });
+                    const data = await submitOrder({ paymentMethod: 'pix', expectedTotal: pixTotal });
                     onOrderCreated(data);
                 } catch (err) {
+                    if (err.handled) return;
                     showErr(err.message);
                     this.disabled = false;
-                    this.textContent = `Gerar QR Code Pix · ${fmt(total)}`;
+                    this.textContent = `Gerar QR Code Pix · ${fmt(pixTotal)}`;
                 }
             };
         }
@@ -824,7 +922,12 @@
         async function renderCardTab() {
             clearErr();
             unmountCardBrick();
-            payArea.innerHTML = '<div id="po-card-brick" class="po-brick-wrap">Carregando formulário seguro do Mercado Pago...</div>';
+            document.getElementById('po-pay-title').textContent = `Pagamento · ${fmt(total)}`;
+            payArea.innerHTML = `
+                ${pixSaving > 0 ? `<div class="po-pix-highlight po-pix-nudge">No cartão o total é ${fmt(total)} (à vista). <strong>No Pix sai por ${fmt(pixTotal)}</strong> — economia de ${fmt(pixSaving)}. <button type="button" class="po-link-btn" id="po-switch-pix">Pagar com Pix</button></div>` : ''}
+                <div id="po-card-brick" class="po-brick-wrap">Carregando formulário seguro do Mercado Pago...</div>`;
+            const sw = document.getElementById('po-switch-pix');
+            if (sw) sw.onclick = () => document.getElementById('po-tab-pix').click();
             try {
                 const MP = await loadMercadoPagoSdk();
                 const mp = new MP(state.mpPublicKey, { locale: 'pt-BR' });
@@ -833,7 +936,7 @@
                 state.brickController = await bricks.create('cardPayment', 'po-card-brick', {
                     initialization: { amount: total },
                     customization: {
-                        paymentMethods: { maxInstallments: 3 },
+                        paymentMethods: { maxInstallments: 1 }, // sem parcelamento: só à vista
                         visual: { style: { theme: 'default' } }
                     },
                     callbacks: {
@@ -846,10 +949,11 @@
                             try {
                                 data = await submitOrder({
                                     paymentMethod: isDebit ? 'debit_card' : 'credit_card',
-                                    cardPaymentData: formData
+                                    cardPaymentData: formData,
+                                    expectedTotal: total
                                 });
                             } catch (err) {
-                                showErr(err.message || 'Pagamento não aprovado.');
+                                if (!err.handled) showErr(err.message || 'Pagamento não aprovado.');
                                 throw err;
                             }
                             onOrderCreated(data);
@@ -1099,6 +1203,7 @@
             body.innerHTML = `
                 <div class="po-pix-box">
                     <div style="font-size:1.15rem;font-weight:800;color:#34d399;">${fmt(data.total)}</div>
+                    ${data.pixSaving && data.pixSaving.amount > 0 ? `<div class="po-pix-saved">Você está economizando ${fmt(data.pixSaving.amount)} pagando no Pix</div>` : ''}
                     <div id="po-pix-timer" style="font-size:0.84rem;color:#fbbf24;margin-top:4px;">Aguardando pagamento...</div>
                     ${data.pix.qrCodeBase64 ? `<img class="po-pix-qr" src="${data.pix.qrCodeBase64}" alt="QR Code Pix">` : ''}
                     <textarea class="po-pix-code" rows="3" readonly id="po-pix-text">${esc(data.pix.qrCode)}</textarea>

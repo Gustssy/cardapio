@@ -582,3 +582,72 @@ body.po-orders-off .po-add-btn { display: none !important; }
 .po-phone-row .po-btn-primary:disabled { opacity: 0.6; }
 .po-phone-msg { margin: 0; min-height: 1.2em; font-size: 0.85rem; color: rgba(245, 242, 237, 0.72); }
 .po-phone-msg:empty { display: none; }
+
+/* --- Vantagem do Pix (preço por forma de pagamento, sql/13) --- */
+.po-banner.is-pix {
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: #a7f3d0;
+}
+.po-pix-tag {
+    margin: 0 0 12px;
+    font-size: 0.9rem;
+    color: #34d399;
+}
+.po-pix-tag span {
+    color: rgba(245, 242, 237, 0.75);
+    font-size: 0.8rem;
+}
+.po-card-note {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: rgba(245, 242, 237, 0.6);
+}
+.po-pix-highlight {
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.9rem;
+}
+.po-pix-highlight small { color: #a7f3d0; }
+.po-pix-nudge { display: block; line-height: 1.4; }
+.po-link-btn {
+    background: none;
+    border: none;
+    color: #34d399;
+    text-decoration: underline;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0;
+    font-size: inherit;
+}
+.po-tab-badge {
+    display: inline-block;
+    background: #10b981;
+    color: #04130d;
+    border-radius: 999px;
+    padding: 1px 6px;
+    font-size: 0.72rem;
+    font-weight: 800;
+}
+.po-floating-total {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.1;
+}
+.po-floating-total small {
+    font-size: 0.72rem;
+    color: #a7f3d0;
+    font-weight: 700;
+}
+.po-pix-saved {
+    font-size: 0.85rem;
+    color: #a7f3d0;
+    margin-top: 2px;
+}
