@@ -93,6 +93,11 @@
     var extra = l.etapas[0] && l.etapas[0].extra;
     return '<section class="categoria lanche" id="lanche" aria-labelledby="t-lanche">' +
       cabecalho(cat, idx, '<p class="cat-chamada">' + esc(l.chamada || 'Escolha seu lanche') + '</p>').replace('<h2 class="etiqueta"', '<h2 id="t-lanche" class="etiqueta"') +
+      /* primeiro o vídeo de como é feito, depois a vitrine e a lista de lanches */
+      '<div class="lanche-como">' +
+      '<h3 class="pergunta">' + esc(l.pergunta) + '</h3>' +
+      '<div class="lanche-corpo">' + (temStories(l) ? storiesLanche(l) : l.video ? videoLanche(l) : '<figure class="lanche-foto"><img src="' + esc(l.foto) + '" alt="Lanche artesanal de churrasco aberto" loading="lazy" decoding="async" width="900" height="1125"></figure>') +
+      '<ol class="etapas">' + etapas + '</ol></div></div>' +
       '<div class="lanches-vitrine">' +
       (l.foto_lanche ? '<figure class="lanches-hero"><img src="' + esc(l.foto_lanche_grande || l.foto_lanche) + '" alt="' + esc(l.titulo) + '" loading="lazy" decoding="async" width="1080" height="996">' +
         '<figcaption>Imagem ilustrativa</figcaption></figure>' : '') +
@@ -101,10 +106,6 @@
       (extra ? '<p class="lanches-extra"><strong>+1 espeto extra</strong>' + esc(extra) + '</p>' : '') +
       '</div></div>' +
       '<ul class="lanches" id="lanches-lista">' + lanchesDoJson(l) + '</ul>' +
-      '<div class="lanche-como">' +
-      '<h3 class="pergunta">' + esc(l.pergunta) + '</h3>' +
-      '<div class="lanche-corpo">' + (temStories(l) ? storiesLanche(l) : l.video ? videoLanche(l) : '<figure class="lanche-foto"><img src="' + esc(l.foto) + '" alt="Lanche artesanal de churrasco aberto" loading="lazy" decoding="async" width="900" height="1125"></figure>') +
-      '<ol class="etapas">' + etapas + '</ol></div></div>' +
       '</section>';
   }
 
